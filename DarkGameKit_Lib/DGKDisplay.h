@@ -4,19 +4,19 @@
 void dbPerformCheckListForGraphicsCards ( void );
 void dbPerformCheckListForDisplayModes ( void );
 void dbSetDisplayMode ( int iWidth, int iHeight, int iDepth );
-void dbSetGraphicsCard ( char* szName );
+void dbSetGraphicsCard ( const char* szName );
 void dbSetGamma ( int iRed, int iGreen, int iBlue );
 
 void dbShowWindow ( void );
 void dbHideWindow ( void );
-void dbMaximizeWindow  ( void );
+void dbMaximizeWindow ( void );
 void dbMinimizeWindow ( void );
 void dbRestoreWindow ( void );
 void dbSetWindowOn ( void );
 void dbSetWindowOff ( void );
 void dbSetWindowSize ( int iWidth, int iHeight );
-void dbSetWindowTitle ( char* szString );
-void dbSetWindowLayout ( int iStyle, char* szCaption, int iIcon );
+void dbSetWindowTitle ( const char* szString );
+void dbSetWindowLayout ( int iStyle, const char* szCaption, int iIcon );
 void dbSetWindowPosition ( int iX, int iY );
 
 void dbLockBackBuffer ( void );

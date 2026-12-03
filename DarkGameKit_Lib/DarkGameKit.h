@@ -1,19 +1,20 @@
 #pragma once
+// DarkGameKit - DarkGDK-style API on top of raylib.
+// Include this header and link the DarkGameKit library (see CMakeLists.txt).
 
 #include "DGKBase.h"
 #include "DGKCore.h"
-#include "DGKImage.h"
-#include "DGKSprite.h"
-#include "DGKSound.h"
 #include "DGKDisplay.h"
+#include "DGKImage.h"
 #include "DGKInput.h"
+#include "DGKMusic.h"
+#include "DGKSound.h"
+#include "DGKSprite.h"
+#include "DGKText.h"
 
-#ifdef  _WIN32
-#pragma comment(lib, "DarkGameKit.lib")
-#pragma comment(lib, "kernel32.lib")
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "openGL32.lib")
-#pragma comment(lib, "winmm.lib")
-#pragma comment(lib, "raylib_static.lib")
+#include <cstring>
+
+// DarkGDK samples use the MSVC-only sprintf_s(char buffer[N], format, ...)
+#if !defined(_MSC_VER) && !defined(sprintf_s)
+#define sprintf_s(buffer, ...) snprintf((buffer), sizeof(buffer), __VA_ARGS__)
 #endif

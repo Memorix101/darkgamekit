@@ -11,7 +11,7 @@ void dbHideAllSprites ( void );
 void dbShowAllSprites ( void );
 void dbMoveSprite ( int iSprite, float fVelocity );
 void dbOffsetSprite ( int iSprite, int iX, int iY );
-void dbScaleSprite ( int iSprite, int iScale );
+void dbScaleSprite ( int iSprite, float fScale );
 void dbSizeSprite ( int iSprite, int iX, int iY );
 void dbStretchSprite ( int iSprite, int iX, int iY );
 void dbRotateSprite ( int iSprite, float fAngle );

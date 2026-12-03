@@ -1,42 +1,50 @@
 #include "DGKDisplay.h"
-#include <cstddef>
+
+static void CenterWindow()
+{
+	int monitor = GetCurrentMonitor();
+	SetWindowPosition(GetMonitorWidth(monitor) / 2 - window_width / 2, GetMonitorHeight(monitor) / 2 - window_height / 2);
+}
 
 void dbPerformCheckListForGraphicsCards ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbPerformCheckListForDisplayModes ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbSetDisplayMode ( int iWidth, int iHeight, int iDepth )
 {
 	window_width = iWidth;
 	window_height = iHeight;
-	SetWindowSize(window_width, window_height);
-	SetWindowPosition(GetMonitorWidth(0)/2 - window_width/2, GetMonitorHeight(0)/2 - window_height/2);
+	if (IsWindowReady())
+	{
+		SetWindowSize(window_width, window_height);
+		CenterWindow();
+	}
 }
 
-void dbSetGraphicsCard ( char* szName )
+void dbSetGraphicsCard ( const char* szName )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbSetGamma ( int iRed, int iGreen, int iBlue )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbShowWindow ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	ClearWindowState(FLAG_WINDOW_HIDDEN);
 }
 
 void dbHideWindow ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	SetWindowState(FLAG_WINDOW_HIDDEN);
 }
 
 void dbMaximizeWindow ( void )
@@ -46,58 +54,68 @@ void dbMaximizeWindow ( void )
 
 void dbMinimizeWindow ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	MinimizeWindow();
 }
 
 void dbRestoreWindow ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	RestoreWindow();
 }
 
 void dbSetWindowOn ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (IsWindowFullscreen())
+		ToggleFullscreen();
 }
 
 void dbSetWindowOff ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (!IsWindowFullscreen())
+		ToggleFullscreen();
 }
 
+// Changes the window size; unlike dbSetDisplayMode the drawing resolution stays the same in DarkGDK.
+// raylib has no separate back buffer size, so both change here.
 void dbSetWindowSize ( int iWidth, int iHeight )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	dbSetDisplayMode(iWidth, iHeight, 32);
 }
 
-void dbSetWindowTitle ( char* szString )
+void dbSetWindowTitle ( const char* szString )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	window_title = szString ? szString : "";
+	if (IsWindowReady())
+		SetWindowTitle(window_title.c_str());
 }
 
-void dbSetWindowLayout ( int iStyle, char* szCaption, int iIcon )
+void dbSetWindowLayout ( int iStyle, const char* szCaption, int iIcon )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (szCaption)
+		dbSetWindowTitle(szCaption);
+	if (iStyle == 0)
+		SetWindowState(FLAG_WINDOW_UNDECORATED);
+	else
+		ClearWindowState(FLAG_WINDOW_UNDECORATED);
 }
 
 void dbSetWindowPosition ( int iX, int iY )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	SetWindowPosition(iX, iY);
 }
 
 void dbLockBackBuffer ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbUnlockBackBuffer ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 int dbScreenType ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 1; // hardware accelerated
 }
 
 int dbScreenWidth ( void )
@@ -112,59 +130,52 @@ int dbScreenHeight ( void )
 
 int dbScreenDepth ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 32;
 }
 
 int dbScreenInvalid ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 0;
 }
 
 int dbScreenFPS ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return GetFPS();
 }
 
 char* dbCurrentGraphicsCard$ ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	static char name[] = "raylib OpenGL";
+	return name;
 }
 
 int dbCheckDisplayMode ( int iWidth, int iHeight, int iDepth )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 1;
 }
 
 int dbGetBackBufferPtr ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGK_NOT_IMPLEMENTED();
+	return 0;
 }
+
 int dbGetBackBufferWidth ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return window_width;
 }
 
 int dbGetBackBufferHeight ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return window_height;
 }
 
 int dbGetBackBufferDepth ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 32;
 }
 
 int dbGetBackBufferPitch ( void )
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return window_width * 4;
 }

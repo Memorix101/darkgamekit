@@ -1,105 +1,149 @@
 #include "DGKMusic.h"
-#include <cstddef>
+
+static DGKMusic* FindMusic(int iMusic)
+{
+	auto it = musicRef.find(iMusic);
+	return it != musicRef.end() ? &it->second : nullptr;
+}
 
 void dbLoadMusic(const char* szFilename, int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	Music music = LoadMusicStream(szFilename);
+	if (!IsMusicValid(music))
+	{
+		std::cerr << "DarkGameKit: dbLoadMusic could not load \"" << szFilename << "\"\n";
+		return;
+	}
+
+	dbDeleteMusic(iMusic);
+	DGKMusic entry;
+	entry.id = iMusic;
+	entry.music = music;
+	entry.music.looping = false;
+	musicRef[iMusic] = entry;
 }
 
 void dbLoadCDMusic(int iTrack, int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbDeleteMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		UnloadMusicStream(music->music);
+		musicRef.erase(iMusic);
+	}
 }
 
 void dbPlayMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->music.looping = false;
+		music->paused = false;
+		StopMusicStream(music->music);
+		PlayMusicStream(music->music);
+	}
 }
 
 void dbLoopMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->music.looping = true;
+		music->paused = false;
+		if (!IsMusicStreamPlaying(music->music))
+			PlayMusicStream(music->music);
+	}
 }
 
 void dbStopMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->paused = false;
+		StopMusicStream(music->music);
+	}
 }
 
 void dbPauseMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->paused = true;
+		PauseMusicStream(music->music);
+	}
 }
 
 void dbResumeMusic(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->paused = false;
+		ResumeMusicStream(music->music);
+	}
 }
 
+// iSpeed: percent, 100 is normal speed
 void dbSetMusicSpeed(int iMusic, int iSpeed)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		if (iSpeed <= 0)
+			return;
+		music->speed = iSpeed;
+		SetMusicPitch(music->music, iSpeed / 100.0f);
+	}
 }
 
+// iVolume: 0 to 100
 void dbSetMusicVolume(int iMusic, int iVolume)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKMusic* music = FindMusic(iMusic))
+	{
+		music->volume = std::clamp(iVolume, 0, 100);
+		SetMusicVolume(music->music, music->volume / 100.0f);
+	}
 }
 
 int dbMusicExist(int iMusic)
 {
-	int id = 0;
-	for (int i = 0; i < musicRef.size(); i++)
-	{
-		if (soundRef[i].id == iMusic)
-		{
-			id = 1;
-		}
-
-		if (id == 1)
-			break;
-	}
-
-	return id;
+	return FindMusic(iMusic) != nullptr ? 1 : 0;
 }
 
 int dbMusicPlaying(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKMusic* music = FindMusic(iMusic);
+	return music && IsMusicStreamPlaying(music->music) ? 1 : 0;
 }
 
 int dbMusicLooping(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKMusic* music = FindMusic(iMusic);
+	return music && music->music.looping && IsMusicStreamPlaying(music->music) ? 1 : 0;
 }
 
 int dbMusicPaused(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKMusic* music = FindMusic(iMusic);
+	return music && music->paused ? 1 : 0;
 }
 
 int dbMusicSpeed(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKMusic* music = FindMusic(iMusic);
+	return music ? music->speed : 0;
 }
 
 int dbMusicVolume(int iMusic)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKMusic* music = FindMusic(iMusic);
+	return music ? music->volume : 0;
 }
 
 int dbGetNumberOfCDTracks(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 0;
 }

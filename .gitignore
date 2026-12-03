@@ -1,15 +1,46 @@
+# CMake build output
+/build/
+/out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Visual Studio
 .vs/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.user
+*.aps
+*.suo
+*.sdf
+*.opendb
+*.VC.db
+*.ipch
+*.tlog
+*.old
 
-DarkGameKit_Lib/Debug/
+# compiler intermediates
+*.o
+*.res
 
-DarkGameKit/Debug/DarkGameKit_Test.tlog/
+# .NET (compiler/)
+bin/
+obj/
 
-Examples/Getting Started/Debug/
+# editors / IDEs (machine-specific settings)
+.vscode/
+.idea/
 
-DarkGameKit/Debug/
+# source control leftovers
+vssver2.scc
 
-Debug/
+# OS / image tool caches
+Thumbs.db
+Desktop.ini
+.DS_Store
+pspbrwse.jbf
 
-Docs/DBProBooks/debug.log
-
-lib/DarkGameKit.lib
+# logs
+debug.log
+tools/ImageConverter/

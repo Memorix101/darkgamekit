@@ -1,687 +1,530 @@
-
-#include <cstddef>
-#include <algorithm>
 #include "DGKSprite.h"
 #include "DGKImage.h"
+#include "DGKCore.h"
 
-int framesCounter = 0;
-int framesSpeed = 8; // Number of spritesheet frames shown by second
+#include <rlgl.h>
 
-void dbSprite(int iSprite, int iX, int iY, int iImage)
+#include <cmath>
+#include <set>
+#include <utility>
+
+static unsigned int nextSpriteOrder = 0;
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+DGKSprite* FindSprite(int iSprite)
 {
-	//get sprite id in vector
-	int image_id = 0;
-	int sprite_id = 0;
-	DGKSprite _sprite;
+	auto it = spriteRef.find(iSprite);
+	return it != spriteRef.end() ? &it->second : nullptr;
+}
 
-	bool _sprite_exists = false;
+static void WarnMissingImage(const char* command, int iImage)
+{
+	static std::set<int> reported;
+	if (reported.insert(iImage).second)
+		std::cerr << "DarkGameKit: " << command << " uses image " << iImage << ", which does not exist\n";
+}
 
-	if (dbImageExist(iImage) == 1) //if image exists assign it to sprite
+Vector2 SpriteFrameSize(const DGKSprite& sprite)
+{
+	const DGKImage* image = FindImage(sprite.image_id);
+	if (image == nullptr)
+		return { 0, 0 };
+	return { (float)image->texture.width / sprite.frames_x, (float)image->texture.height / sprite.frames_y };
+}
+
+Vector2 SpriteDisplaySize(const DGKSprite& sprite)
+{
+	return sprite.sized ? sprite.size : SpriteFrameSize(sprite);
+}
+
+static Rectangle SpriteBounds(const DGKSprite& sprite)
+{
+	Vector2 size = SpriteDisplaySize(sprite);
+	return { sprite.pos.x - sprite.offset.x, sprite.pos.y - sprite.offset.y, size.x, size.y };
+}
+
+// Switching to another image drops the animation, as in DarkGDK
+static void AssignImage(DGKSprite& sprite, int iImage)
+{
+	sprite.image_id = iImage;
+	sprite.animated = false;
+	sprite.frames_x = 1;
+	sprite.frames_y = 1;
+	sprite.frame = 1;
+}
+
+static DGKSprite& CreateSprite(int iSprite, int iImage)
+{
+	DGKSprite sprite;
+	sprite.id = iSprite;
+	sprite.image_id = iImage;
+	sprite.order = nextSpriteOrder++;
+	return spriteRef[iSprite] = sprite;
+}
+
+// Texture coordinates of the four corners: 0 top left, 1 top right, 2 bottom left, 3 bottom right
+static void SpriteUV(const DGKSprite& sprite, float u[4], float v[4])
+{
+	if (sprite.customUV)
 	{
-		for (int i = 0; i < imageRef.size(); i++)
-		{
-			if (imageRef[i].id == iImage)
-			{
-				image_id = i;
-			}
-		}
-
-		if (dbSpriteExist(iSprite) == 1) //if sprite exists update values
-		{
-			for (int i = 0; i < spriteRef.size(); i++)
-			{
-				if (spriteRef[i].id == iSprite)
-				{
-					sprite_id = i;
-					_sprite_exists = true;
-					spriteRef[i].pos.x = iX;
-					spriteRef[i].pos.y = iY;
-					spriteRef[i].visible = true;
-					break;
-				}
-			}
-		}
-		else
-		{
-			//if image exists assign it to sprite
-			_sprite.id = iSprite;
-			_sprite.image_id = iImage;
-			_sprite.pos.x = iX;
-			_sprite.pos.y = iY;
-			_sprite_exists = true;
-			_sprite.visible = true;
-			_sprite.texture2d = LoadTextureFromImage(imageRef[image_id].image);
-			spriteRef.push_back(_sprite);
-		}
+		for (int i = 0; i < 4; i++) { u[i] = sprite.u[i]; v[i] = sprite.v[i]; }
 	}
 	else
 	{
-		if (dbSpriteExist(iSprite) == 1) //if sprite exists assign it to image
+		float u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+		if (sprite.animated)
 		{
-			for (int i = 0; i < spriteRef.size(); i++)
-			{
-				if (dbImageExist(iImage) == 1) //if image exists assign it to sprite
-				{
-					for (int i = 0; i < imageRef.size(); i++)
-					{
-						if (imageRef[i].id == iImage)
-						{
-							image_id = i;
-						}
-					}
-				}
-				/*DGKImage _image;
-				_image.id = iImage;
-				_image.image = LoadImage(spriteRef[i].filepath);
-				imageRef.push_back(_image);*/
-
-				if (spriteRef[i].id == iSprite) //if sprite exists update values
-				{
-					sprite_id = i;
-					_sprite_exists = true;
-					spriteRef[i].pos.x = iX;
-					spriteRef[i].pos.y = iY;
-					spriteRef[i].visible = true;
-					break;
-				}
-			}
+			int total = sprite.frames_x * sprite.frames_y;
+			int index = ((sprite.frame - 1) % total + total) % total;
+			int fx = index % sprite.frames_x;
+			int fy = index / sprite.frames_x;
+			u0 = (float)fx / sprite.frames_x;
+			u1 = (float)(fx + 1) / sprite.frames_x;
+			v0 = (float)fy / sprite.frames_y;
+			v1 = (float)(fy + 1) / sprite.frames_y;
 		}
+		u[0] = u0; v[0] = v0;
+		u[1] = u1; v[1] = v0;
+		u[2] = u0; v[2] = v1;
+		u[3] = u1; v[3] = v1;
+	}
+
+	if (sprite.mirrored)
+	{
+		std::swap(u[0], u[1]); std::swap(v[0], v[1]);
+		std::swap(u[2], u[3]); std::swap(v[2], v[3]);
+	}
+	if (sprite.flipped)
+	{
+		std::swap(u[0], u[2]); std::swap(v[0], v[2]);
+		std::swap(u[1], u[3]); std::swap(v[1], v[3]);
+	}
+}
+
+void DrawSpriteAt(const DGKSprite& sprite, Vector2 pos)
+{
+	const DGKImage* image = FindImage(sprite.image_id);
+	if (image == nullptr || image->texture.id == 0)
+		return;
+
+	Vector2 size = SpriteDisplaySize(sprite);
+	float u[4], v[4];
+	SpriteUV(sprite, u, v);
+
+	// corners relative to the sprite hotspot, rotated around it
+	const Vector2 corners[4] = { { 0, 0 }, { size.x, 0 }, { 0, size.y }, { size.x, size.y } };
+	const float c = cosf(sprite.angle * DEG2RAD);
+	const float s = sinf(sprite.angle * DEG2RAD);
+	Vector2 world[4];
+	for (int i = 0; i < 4; i++)
+	{
+		float x = corners[i].x - sprite.offset.x;
+		float y = corners[i].y - sprite.offset.y;
+		world[i] = { pos.x + x * c - y * s, pos.y + x * s + y * c };
+	}
+
+	rlSetTexture(image->texture.id);
+	rlBegin(RL_QUADS);
+	rlColor4ub(sprite.tint.r, sprite.tint.g, sprite.tint.b, sprite.tint.a);
+	rlNormal3f(0.0f, 0.0f, 1.0f);
+	const int order[4] = { 0, 2, 3, 1 }; // counter-clockwise: top left, bottom left, bottom right, top right
+	for (int i : order)
+	{
+		rlTexCoord2f(u[i], v[i]);
+		rlVertex2f(world[i].x, world[i].y);
+	}
+	rlEnd();
+	rlSetTexture(0);
+}
+
+// ---------------------------------------------------------------------------
+// commands
+// ---------------------------------------------------------------------------
+void dbSprite(int iSprite, int iX, int iY, int iImage)
+{
+	DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+	{
+		if (FindImage(iImage) == nullptr)
+		{
+			WarnMissingImage(__func__, iImage);
+			return;
+		}
+		sprite = &CreateSprite(iSprite, iImage);
+	}
+
+	sprite->pos = { (float)iX, (float)iY };
+
+	if (iImage != sprite->image_id)
+	{
+		if (FindImage(iImage) != nullptr)
+			AssignImage(*sprite, iImage);
+		else
+			WarnMissingImage(__func__, iImage);
 	}
 }
 
 void dbSetSprite(int iSprite, int iBackSave, int iTransparency)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	// sprites are redrawn every frame and always use the image's transparency
+	(void)iSprite; (void)iBackSave; (void)iTransparency;
 }
 
 void dbDeleteSprite(int iSprite)
 {
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				UnloadTexture(spriteRef[i].texture2d);
-				spriteRef.erase(spriteRef.begin() + i); // deletes single item by index https://stackoverflow.com/questions/875103/how-do-i-erase-an-element-from-stdvector-by-index
-				break;
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
+	spriteRef.erase(iSprite);
 }
 
 void dbCloneSprite(int iSprite, int iDestination)
 {
-	DGKSprite _copy;
+	DGKSprite* source = FindSprite(iSprite);
+	if (source == nullptr)
+		return;
+	if (FindSprite(iDestination) != nullptr)
+	{
+		std::cerr << "DarkGameKit: dbCloneSprite destination " << iDestination << " already exists\n";
+		return;
+	}
 
-	if (dbSpriteExist(iDestination) == 0) //check if destination is not already used
-	{
-		if (dbSpriteExist(iSprite) == 1)
-		{
-			for (int i = 0; i < spriteRef.size(); i++)
-			{
-				if (spriteRef[i].id == iSprite)
-				{
-					_copy = spriteRef[i];
-					_copy.id = iDestination;
-					_copy.visible = false;
-					spriteRef.push_back(_copy);
-					break;
-				}
-			}
-		}
-	}
-	else
-	{
-		std::cout << "ERROR: Sprite destination ID " << iDestination << " already used" << std::endl;
-	}
+	DGKSprite copy = *source;
+	copy.id = iDestination;
+	copy.order = nextSpriteOrder++;
+	spriteRef[iDestination] = copy;
 }
 
 void dbShowSprite(int iSprite)
 {
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				spriteRef[i].visible = true;
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->visible = true;
 }
 
 void dbHideSprite(int iSprite)
 {
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				spriteRef[i].visible = false;
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->visible = false;
 }
 
 void dbHideAllSprites(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	for (auto& [id, sprite] : spriteRef)
+		sprite.visible = false;
 }
 
 void dbShowAllSprites(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	for (auto& [id, sprite] : spriteRef)
+		sprite.visible = true;
 }
 
+// Moves the sprite along its angle; 0 degrees is up
 void dbMoveSprite(int iSprite, float fVelocity)
 {
-	if (dbSpriteExist(iSprite) == 1)
+	if (DGKSprite* sprite = FindSprite(iSprite))
 	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				spriteRef[i].pos.y -= fVelocity;
-				break;
-			}
-		}
+		sprite->pos.x += dbSIN(sprite->angle) * fVelocity;
+		sprite->pos.y -= dbCOS(sprite->angle) * fVelocity;
 	}
 }
+
 void dbOffsetSprite(int iSprite, int iX, int iY)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->offset = { (float)iX, (float)iY };
 }
 
-void dbScaleSprite(int iSprite, int iScale)
+void dbScaleSprite(int iSprite, float fScale)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	dbStretchSprite(iSprite, (int)fScale, (int)fScale);
 }
 
 void dbSizeSprite(int iSprite, int iX, int iY)
 {
-	int sprite_id = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
+	if (DGKSprite* sprite = FindSprite(iSprite))
 	{
-		if (spriteRef[i].id == iSprite)
-		{
-			Image _image = GetTextureData(spriteRef[i].texture2d);
-			ImageResize(&_image, iX, iY);
-			UnloadTexture(spriteRef[i].texture2d);
-			spriteRef[i].texture2d = LoadTextureFromImage(_image);
-		}
+		sprite->size = { (float)iX, (float)iY };
+		sprite->sized = true;
 	}
 }
 
 void dbStretchSprite(int iSprite, int iX, int iY)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+	{
+		Vector2 frame = SpriteFrameSize(*sprite);
+		sprite->size = { frame.x * iX / 100.0f, frame.y * iY / 100.0f };
+		sprite->sized = true;
+	}
 }
 
 void dbRotateSprite(int iSprite, float fAngle)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->angle = dbWrapValue(fAngle);
 }
 
 void dbFlipSprite(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->flipped = !sprite->flipped;
 }
 
 void dbMirrorSprite(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->mirrored = !sprite->mirrored;
 }
 
+// Draws the sprite once at the given position without moving it
 void dbPasteSprite(int iSprite, int iX, int iY)
 {
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				spriteRef[i].pos.x = iX;
-				spriteRef[i].pos.y = iY;
-				spriteRef[i].visible = true;
-				break;
-			}
-		}
-	}
+	if (FindSprite(iSprite) == nullptr)
+		return;
+
+	frameDrawQueue.push_back([iSprite, iX, iY]() {
+		if (const DGKSprite* sprite = FindSprite(iSprite))
+			DrawSpriteAt(*sprite, { (float)iX, (float)iY });
+	});
 }
 
 void dbCreateAnimatedSprite(int iSprite, const char* szFilename, int iAcross, int iDown, int iImage)
 {
-	Texture2D tex2D = LoadTexture(szFilename);
-	Rectangle frameRec = { 0.0f, 0.0f, tex2D.width / iAcross, tex2D.height / iDown };
+	dbLoadImage(szFilename, iImage);
+	if (FindImage(iImage) == nullptr)
+		return;
 
-	//TODO Create DGKImage first and covert it to DKGSprite. So we have it handle it the vector 
+	DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+		sprite = &CreateSprite(iSprite, iImage);
 
-	DGKSprite _sprite;
-	_sprite.id = iSprite;
-	//_sprite.image_id = iImage;
-	_sprite.animated = true;
-	_sprite.texture2d = tex2D;
-	_sprite.rect = frameRec;
-	_sprite.frames_x = iAcross;
-	_sprite.frames_y = iDown;
-	_sprite.filepath = szFilename;
-	spriteRef.push_back(_sprite);
+	AssignImage(*sprite, iImage);
+	sprite->animated = true;
+	sprite->frames_x = iAcross > 0 ? iAcross : 1;
+	sprite->frames_y = iDown > 0 ? iDown : 1;
+	sprite->customUV = false;
+	sprite->lastFrameTime = GetTime();
 }
 
+// Advances the animation between iStart and iEnd, one frame every iDelay milliseconds
 void dbPlaySprite(int iSprite, int iStart, int iEnd, int iDelay)
 {
-	//get sprite id in vector
-	int sprite_id = 0;
-	int start_offset = iStart;
+	DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr || !sprite->animated || iEnd < iStart)
+		return;
 
-	if(iStart == 1)
-			iStart = 0;
-
-	if (dbSpriteExist(iSprite) == 1)
+	double now = GetTime();
+	if (sprite->frame < iStart || sprite->frame > iEnd)
 	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				sprite_id = i;
-
-				if (spriteRef[sprite_id].currentFrame == 0) // set start offset
-				{
-					spriteRef[sprite_id].currentFrame = start_offset;
-				}
-			}
-			else
-			{
-				//error
-			}
-		}
-
-		framesCounter++;
-
-		if (iDelay <= 0)
-			iDelay = 1;
-
-		if (iDelay / 0.02f > 100)
-		{
-			framesSpeed = iDelay * 0.02f;
-		}
-		else
-		{
-			framesSpeed = iDelay / 0.02f;
-		}
-		
-		/*
-		if (GetFrameTime() != 0)
-			framesSpeed = (iDelay / GetFPS()) * 0.3f;*/
-
-		if (framesSpeed <= 0)
-			framesSpeed = 1;
-
-		//if (framesCounter >= (60 / framesSpeed))
-		if (framesCounter >= (GetFPS() / framesSpeed))
-		{
-			framesCounter = 0;
-
-			if (spriteRef[sprite_id].currentFrame > iEnd - 1) // reset
-			{
-				spriteRef[sprite_id].currentFrame_X = 0;
-				spriteRef[sprite_id].currentFrame_Y = 0;
-				spriteRef[sprite_id].currentFrame = start_offset - 1;
-				//std::cout << "iEnd " << std::endl;
-			}
-
-			int f_x = spriteRef[sprite_id].currentFrame % spriteRef[sprite_id].frames_x;
-			int f_y = spriteRef[sprite_id].currentFrame / spriteRef[sprite_id].frames_y;
-
-			spriteRef[sprite_id].currentFrame_X = f_x;
-			spriteRef[sprite_id].currentFrame_Y = f_y;
-
-			spriteRef[sprite_id].rect.x = (float)spriteRef[sprite_id].currentFrame_X * spriteRef[sprite_id].rect.width;
-			spriteRef[sprite_id].rect.y = (float)spriteRef[sprite_id].currentFrame_Y * spriteRef[sprite_id].rect.height;
-
-			/*std::cout << "currentFrame " << spriteRef[sprite_id].currentFrame << " currentFrame_X " << spriteRef[sprite_id].currentFrame_X << " X "
-				<< spriteRef[sprite_id].rect.x << " Y " << spriteRef[sprite_id].rect.y << std::endl;*/
-
-			spriteRef[sprite_id].currentFrame++;
-		}
+		sprite->frame = iStart;
+		sprite->lastFrameTime = now;
+		return;
 	}
-	else
+
+	if (now - sprite->lastFrameTime >= iDelay / 1000.0)
 	{
-		//error
+		sprite->lastFrameTime = now;
+		sprite->frame = sprite->frame >= iEnd ? iStart : sprite->frame + 1;
 	}
 }
 
 void dbSetSpriteFrame(int iSprite, int iFrame)
 {
-	//get sprite id in vector
-	int sprite_id = 0;
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				sprite_id = i;
-			}
-			else
-			{
-				//error
-			}
-		}
-
-		//set frame
-		spriteRef[sprite_id].currentFrame = iFrame;
-		int f_x = (iFrame % spriteRef[sprite_id].frames_x);
-		int f_y = iFrame / spriteRef[sprite_id].frames_y;
-
-		spriteRef[sprite_id].currentFrame_X = f_x;
-		spriteRef[sprite_id].currentFrame_Y = f_y;
-		spriteRef[sprite_id].rect.x = (float)spriteRef[sprite_id].currentFrame_X * spriteRef[sprite_id].rect.width;
-		spriteRef[sprite_id].rect.y = (float)spriteRef[sprite_id].currentFrame_Y * spriteRef[sprite_id].rect.height;
-
-		/*std::cout << "currentFrame " << spriteRef[sprite_id].currentFrame << " currentFrame_X " << spriteRef[sprite_id].currentFrame_X << " X "
-			<< spriteRef[sprite_id].rect.x << " Y " << spriteRef[sprite_id].rect.y << std::endl;*/
-	}
-	else
-	{
-		//error
-	}
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->frame = iFrame;
 }
 
-inline bool operator<(const DGKSprite& a, const DGKSprite& b)
+void dbSetSpritePriority(int iSprite, int iPriority)
 {
-	return a.layer < b.layer;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->priority = iPriority;
 }
 
-
-void dbSetSpritePriority(int iSprite, int iPriority) //By setting a single sprite a value of one will cause that sprite to be drawn last
+void dbSetSpriteImage(int iSprite, int iImage)
 {
-	if (dbSpriteExist(iSprite) == 1)
+	DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+		return;
+	if (FindImage(iImage) == nullptr)
 	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				spriteRef[i].layer = iPriority;
-				std::sort(spriteRef.begin(), spriteRef.end());
-				break;
-			}
-		}
+		WarnMissingImage(__func__, iImage);
+		return;
 	}
-	else
+	AssignImage(*sprite, iImage);
+}
+
+void dbSetSpriteAlpha(int iSprite, int iAlpha)
+{
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->tint.a = (unsigned char)std::clamp(iAlpha, 0, 255);
+}
+
+void dbSetSpriteDiffuse(int iSprite, int iRed, int iGreen, int iBlue)
+{
+	if (DGKSprite* sprite = FindSprite(iSprite))
 	{
-		//error
+		sprite->tint.r = (unsigned char)std::clamp(iRed, 0, 255);
+		sprite->tint.g = (unsigned char)std::clamp(iGreen, 0, 255);
+		sprite->tint.b = (unsigned char)std::clamp(iBlue, 0, 255);
 	}
 }
 
-void dbSetSpriteImage(int iSprite, int iImage) {}
-void dbSetSpriteAlpha(int iSprite, int iAlpha) {}
-void dbSetSpriteDiffuse(int iSprite, int iRed, int iGreen, int iBlue) {}
-
+// iVertex: 0 top left, 1 top right, 2 bottom left, 3 bottom right
 void dbSetSpriteTextureCoord(int iSprite, int iVertex, float fU, float fV)
 {
-	int sprite_id = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			sprite_id = i;
-			// UV https://learn.foundry.com/nuke/8.0/content/resources/images/ug_images/uv_coordinates.png
-			spriteRef[sprite_id].fU[iVertex] = fU; //x
-			spriteRef[sprite_id].fV[iVertex] = fV; //y
-			spriteRef[sprite_id].setUV = true;
-		}
+	DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr || iVertex < 0 || iVertex > 3)
+		return;
 
-		/*
-		if (spriteRef[sprite_id].visible == true)
-		{
-			DrawTextureRec(spriteRef[sprite_id].texture2d, _rect, Vector2{ 0, 0 }, WHITE);  // Draw part of the texture
-		}
-		*/
-	}
+	sprite->customUV = true;
+	sprite->u[iVertex] = fU;
+	sprite->v[iVertex] = fV;
 }
 
+// ---------------------------------------------------------------------------
+// expressions
+// ---------------------------------------------------------------------------
 int dbSpriteExist(int iSprite)
 {
-	int id = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			id = 1;
-		}
-
-		if (id == 1)
-			break;
-	}
-	return id;
+	return FindSprite(iSprite) != nullptr ? 1 : 0;
 }
 
 int dbSpriteX(int iSprite)
 {
-	int pos = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			pos = spriteRef[i].pos.x;
-			break;
-		}
-	}
-	return pos;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)sprite->pos.x : 0;
 }
 
 int dbSpriteY(int iSprite)
 {
-	int pos = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			pos = spriteRef[i].pos.y;
-			break;
-		}
-	}
-	return pos;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)sprite->pos.y : 0;
 }
 
 int dbSpriteOffsetX(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)sprite->offset.x : 0;
 }
 
 int dbSpriteOffsetY(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)sprite->offset.y : 0;
 }
 
 int dbSpriteScaleX(int iSprite)
 {
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+		return 0;
+	Vector2 frame = SpriteFrameSize(*sprite);
+	return frame.x > 0 ? (int)lroundf(SpriteDisplaySize(*sprite).x / frame.x * 100.0f) : 100;
 }
 
 int dbSpriteScaleY(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+		return 0;
+	Vector2 frame = SpriteFrameSize(*sprite);
+	return frame.y > 0 ? (int)lroundf(SpriteDisplaySize(*sprite).y / frame.y * 100.0f) : 100;
 }
 
 int dbSpriteWidth(int iSprite)
 {
-	int width = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			width = spriteRef[i].texture2d.width;
-			break;
-		}
-	}
-	return width;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)SpriteDisplaySize(*sprite).x : 0;
 }
 
 int dbSpriteHeight(int iSprite)
 {
-	int height = 0;
-	for (int i = 0; i < spriteRef.size(); i++)
-	{
-		if (spriteRef[i].id == iSprite)
-		{
-			height = spriteRef[i].texture2d.height;
-			break;
-		}
-	}
-	return height;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? (int)SpriteDisplaySize(*sprite).y : 0;
 }
 
 int dbSpriteImage(int iSprite)
 {
-	int image_id = -1;
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				image_id = spriteRef[i].image_id;
-				break;
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
-
-	return image_id;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->image_id : 0;
 }
 
 int dbSpriteMirrored(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite && sprite->mirrored ? 1 : 0;
 }
 
 int dbSpriteFlipped(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite && sprite->flipped ? 1 : 0;
+}
+
+// Bounding boxes only; rotation is ignored.
+// With iTarget 0 the number of the first sprite that overlaps is returned.
+int dbSpriteCollision(int iSprite, int iTarget)
+{
+	const DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
+		return 0;
+	Rectangle bounds = SpriteBounds(*sprite);
+
+	if (iTarget == 0)
+	{
+		for (const auto& [id, other] : spriteRef)
+			if (id != iSprite && other.visible && CheckCollisionRecs(bounds, SpriteBounds(other)))
+				return id;
+		return 0;
+	}
+
+	const DGKSprite* target = FindSprite(iTarget);
+	return target && CheckCollisionRecs(bounds, SpriteBounds(*target)) ? 1 : 0;
 }
 
 int dbSpriteHit(int iSprite, int iTarget)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-int dbSpriteCollision(int iSprite, int iTarget)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return dbSpriteCollision(iSprite, iTarget);
 }
 
 float dbSpriteAngle(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->angle : 0.0f;
 }
 
 int dbSpriteFrame(int iSprite)
 {
-	int frame = 0;
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				if (spriteRef[i].animated == true)
-				{
-					frame = spriteRef[i].currentFrame;
-					break;
-				}
-
-				break;
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
-
-	return frame;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->frame : 0;
 }
 
 int dbSpriteAlpha(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->tint.a : 0;
 }
 
 int dbSpriteRed(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->tint.r : 0;
 }
 
 int dbSpriteGreen(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->tint.g : 0;
 }
 
 int dbSpriteBlue(int iSprite)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->tint.b : 0;
 }
 
 int dbSpriteVisible(int iSprite)
 {
-	int visible = 0;
-	if (dbSpriteExist(iSprite) == 1)
-	{
-		for (int i = 0; i < spriteRef.size(); i++)
-		{
-			if (spriteRef[i].id == iSprite)
-			{
-				if (spriteRef[i].visible == true)
-				{
-					visible = 1;
-				}
-				break;
-			}
-		}
-	}
-	else
-	{
-		//error
-	}
-
-	return visible;
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite && sprite->visible ? 1 : 0;
 }

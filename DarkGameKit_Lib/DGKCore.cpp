@@ -1,325 +1,275 @@
 #include "DGKCore.h"
 
-Rectangle print_cursor;
-Rectangle last_print_cursor;
-Rectangle last_printPos;
-int DGKPrintCount;
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
 
-//std::vector<std::function<void()>> q;
+static Vector2 printCursor = { 0, 0 };
+static const size_t maxPrintLines = 2000;
 
-/*DGKCore()
+// ---------------------------------------------------------------------------
+// screen refresh
+// ---------------------------------------------------------------------------
+// DarkGameKit always double buffers: dbSync presents the frame, and LoopGDK
+// presents one itself when the program never calls dbSync.
+void dbSyncOn(void) {}
+void dbSyncOff(void) {}
+
+void dbSync(void)
 {
-	print_cursor.x = 0;
-	print_cursor.y = 0;
-	print_cursor.width = 0;
-	print_cursor.height = 0;
-
-	last_printPos.x = 0;
-	last_printPos.y = 0;
-	last_printPos.width = 0;
-	last_printPos.height = 0;
-
-	DGKPrintCount = 0;
-}*/
-
-void dbSyncOn()
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSyncOff()
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSync()
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	RenderFrame();
 }
 
 void dbSyncRate(int rate)
 {
-	SetTargetFPS(rate); // Set our game to run at 60 frames-per-second
+	SetTargetFPS(rate); // 0 means unlimited, as in DarkGDK
+}
+
+void dbFastSync(void)
+{
+	RenderFrame();
 }
 
 void dbFastsync(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	dbFastSync();
 }
 
 void dbCLS(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	printRef.clear();
+	frameDrawQueue.clear();
+	printCursor = { 0, 0 };
 }
 
-void dbSetCursor(int x, int y)
+void dbCLS(unsigned int dwColor)
 {
-	print_cursor.x = x;
-	print_cursor.y = y;
+	clearColor = DGKColor(dwColor);
+	dbCLS();
 }
 
-void dbPrint(std::string text)
-{
-	DGKPrint a;
-	a.text = text;
-
-	if (print_cursor.y != last_print_cursor.y)// && last_printPos.y == ((printFontHeight)* DGKPrintCount))
-	{
-		DGKPrintCount = 0;
-	}
-
-	if (!printRef.empty()) {
-		if (!fontScrolling) {
-			a.pos.x = print_cursor.x;;
-			if (print_cursor.y == 0) {
-				a.pos.y = 0 + ((printFontHeight)*DGKPrintCount);// +(last_printPos.y));// * printRef.size()); 
-				// 0 + 15 defaultFontHeight * printRef.size() = 0 ...
-			}
-			else
-			{
-				a.pos.y = print_cursor.y + ((printFontHeight) * (DGKPrintCount));
-			}
-		}
-		else
-		{
-			a.pos.x = print_cursor.x;
-			if (print_cursor.y == 0) {
-				a.pos.y = print_cursor.y + (printRef[printRef.size() - 1].pos.y) + (printFontHeight);
-				// 0 + 15 defaultFontHeight * printRef.size() = 0 ...
-			}
-			else
-			{
-				a.pos.y = print_cursor.y + ((printFontHeight) * (DGKPrintCount));
-			}
-		}
-	}
-	else if (print_cursor.x != 0 || print_cursor.y != 0)
-	{
-		a.pos.x = print_cursor.x;
-		a.pos.y = print_cursor.y;
-	}
-	else
-	{
-		a.pos.x = 0;
-		a.pos.y = 0;
-	}
-
-	//std::cout << " printRef.size() " << printRef.size() << std::endl;
-	printRef.push_back(a);
-
-	DGKPrintCount++;
-
-	last_printPos.x = a.pos.x;
-	last_printPos.y = a.pos.y;
-	last_print_cursor.x = print_cursor.x;
-	last_print_cursor.y = print_cursor.y;
-
-	//print_cursor.x = 0;
-	//print_cursor.y = 0;
-
-	//Rectangle pos;
-	//pos.x = 0;
-	//pos.y = 0;
-
-	//DrawPrint(pos, text);
-
-	//char* t = text;
-	//q.push_back(std::bind(drawfont, pos, t)); //https://stackoverflow.com/questions/10565019/c-stdvector-of-stdfunction-with-arbitrary-signatures
-}
-
-void dbInput(std::string text, int variable)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbWait(int ms)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSleep(int ms)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbWaitKey(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbWaitMouse(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSuspendForKey(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSuspendForMouse(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbDrawToBack(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbDrawToFront(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
+// Everything is drawn to the back buffer and presented by dbSync.
+void dbDrawToBack(void) {}
+void dbDrawToFront(void) {}
 
 void dbDrawSpritesFirst(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	drawSpritesFirst = true;
 }
 
 void dbDrawSpritesLast(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	drawSpritesFirst = false;
 }
 
-void dbRandomize(int seed)
+// ---------------------------------------------------------------------------
+// print / colour
+// ---------------------------------------------------------------------------
+void dbSetCursor(int x, int y)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	printCursor = { (float)x, (float)y };
 }
 
-int dbRND(int range)
+void dbPrint(const std::string& text)
 {
-	return rand() % (range + 1);
+	const float lineHeight = (float)fontSize;
+
+	// scroll everything up when the next line would leave the screen
+	float overflow = printCursor.y + lineHeight - (float)window_height;
+	if (overflow > 0)
+	{
+		for (DGKPrint& line : printRef)
+			line.pos.y -= overflow;
+		printCursor.y -= overflow;
+
+		printRef.erase(std::remove_if(printRef.begin(), printRef.end(),
+			[lineHeight](const DGKPrint& line) { return line.pos.y + lineHeight < 0; }),
+			printRef.end());
+	}
+
+	printRef.push_back({ text, printCursor, fontSize, inkColor });
+	if (printRef.size() > maxPrintLines)
+		printRef.erase(printRef.begin());
+
+	printCursor.y += lineHeight;
 }
 
-float dbCOS(float value)
+void dbPrint(int value)
 {
-	return cos(value);
+	dbPrint(std::to_string(value));
 }
 
-float dbSIN(float value)
+void dbPrint(float value)
 {
-	return sin(value);
+	dbPrint(std::to_string(value));
 }
 
-float dbTAN(float value)
+void dbPrint(void)
 {
-	return tan(value);
+	dbPrint(std::string());
 }
 
-float dbACOS(float value)
+void dbInput(const std::string& text, int variable)
 {
-	return acos(value);
+	DGK_NOT_IMPLEMENTED();
 }
 
-float dbASIN(float value)
+unsigned int dbRGB(int iRed, int iGreen, int iBlue)
 {
-	return asin(value);
+	return 0xFF000000u | ((iRed & 0xFF) << 16) | ((iGreen & 0xFF) << 8) | (iBlue & 0xFF);
 }
 
-float dbATANFULL(float x, float y)
+int dbRGBR(unsigned int dwColor) { return (dwColor >> 16) & 0xFF; }
+int dbRGBG(unsigned int dwColor) { return (dwColor >> 8) & 0xFF; }
+int dbRGBB(unsigned int dwColor) { return dwColor & 0xFF; }
+
+void dbInk(unsigned int dwForeground, unsigned int dwBackground)
 {
-	return atan2(x, y);
+	inkColor = DGKColor(dwForeground);
+	(void)dwBackground; // text is always drawn transparent
 }
 
-float dbHCOS(float value)
+// ---------------------------------------------------------------------------
+// timing
+// ---------------------------------------------------------------------------
+void dbWait(int ms)
 {
-	return cosh(value);
+	if (ms > 0)
+		WaitTime(ms / 1000.0);
 }
 
-float dbHSIN(float value)
+void dbSleep(int ms)
 {
-	return sinh(value);
+	dbWait(ms);
 }
 
-float dbHTAN(float value)
+void dbWaitKey(void)
 {
-	return tanh(value);
+	while (IsWindowReady() && !WindowShouldClose())
+	{
+		PollInputEvents();
+		if (GetKeyPressed() != 0)
+			return;
+		WaitTime(0.01);
+	}
 }
 
-float dbSQRT(float value)
+void dbWaitMouse(void)
 {
-	return sqrt(value);
+	while (IsWindowReady() && !WindowShouldClose())
+	{
+		PollInputEvents();
+		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE))
+			return;
+		WaitTime(0.01);
+	}
 }
 
-float dbABS(float value)
+void dbSuspendForKey(void)
 {
-	return abs(value);
+	dbWaitKey();
 }
 
-int dbINT(float value)
+void dbSuspendForMouse(void)
 {
-	return (int)value;
-}
-
-float dbEXP(float value)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	dbWaitMouse();
 }
 
 int dbTimer(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return (int)(GetTime() * 1000.0);
 }
 
+// ---------------------------------------------------------------------------
+// maths
+// ---------------------------------------------------------------------------
+void dbRandomize(int seed)
+{
+	srand((unsigned int)seed);
+}
+
+int dbRND(int range)
+{
+	if (range <= 0)
+		return 0;
+	return rand() % (range + 1);
+}
+
+float dbCOS(float value) { return cosf(value * DEG2RAD); }
+float dbSIN(float value) { return sinf(value * DEG2RAD); }
+float dbTAN(float value) { return tanf(value * DEG2RAD); }
+float dbACOS(float value) { return acosf(value) * RAD2DEG; }
+float dbASIN(float value) { return asinf(value) * RAD2DEG; }
+float dbATAN(float value) { return atanf(value) * RAD2DEG; }
+float dbATANFULL(float x, float y) { return atan2f(x, y) * RAD2DEG; }
+float dbHCOS(float value) { return coshf(value); }
+float dbHSIN(float value) { return sinhf(value); }
+float dbHTAN(float value) { return tanhf(value); }
+float dbSQRT(float value) { return sqrtf(value); }
+float dbABS(float value) { return fabsf(value); }
+int dbINT(float value) { return (int)value; }
+float dbEXP(float value) { return expf(value); }
+
+float dbWrapValue(float angle)
+{
+	angle = fmodf(angle, 360.0f);
+	if (angle < 0.0f)
+		angle += 360.0f;
+	return angle;
+}
+
+float dbCurveValue(float destination, float current, float speed)
+{
+	if (speed < 1.0f)
+		speed = 1.0f;
+	return current + (destination - current) / speed;
+}
+
+float dbCurveAngle(float destination, float current, float speed)
+{
+	if (speed < 1.0f)
+		speed = 1.0f;
+	destination = dbWrapValue(destination);
+	current = dbWrapValue(current);
+	float diff = destination - current;
+	if (diff < -180.0f) diff += 360.0f;
+	if (diff > 180.0f) diff -= 360.0f;
+	return dbWrapValue(current + diff / speed);
+}
+
+float dbNewXValue(float x, float angle, float step) { return x + dbSIN(angle) * step; }
+float dbNewYValue(float y, float angle, float step) { return y - dbSIN(angle) * step; }
+float dbNewZValue(float z, float angle, float step) { return z + dbCOS(angle) * step; }
+
+// ---------------------------------------------------------------------------
+// system strings
+// ---------------------------------------------------------------------------
 char* dbInKey$(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	static char key[2] = { 0, 0 };
+	int c = GetCharPressed();
+	key[0] = (c > 0 && c < 128) ? (char)c : 0;
+	return key;
 }
 
 char* dbCL$(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	static char empty[1] = { 0 };
+	return empty;
 }
 
 char* dbGetDate$(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	static char date[16];
+	time_t now = time(nullptr);
+	strftime(date, sizeof(date), "%m/%d/%y", localtime(&now));
+	return date;
 }
 
 char* dbGetTime$(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbCurveValue(float destination, float curve, float speed)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbWrapValue(float angle)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbNewXValue(float x, float angle, float step)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbNewYValue(float x, float angle, float step)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbNewZValue(float x, float angle, float step)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dvCurveValue(float fDestination, float fCurve, float fSpeed)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	static char clock[16];
+	time_t now = time(nullptr);
+	strftime(clock, sizeof(clock), "%H:%M:%S", localtime(&now));
+	return clock;
 }

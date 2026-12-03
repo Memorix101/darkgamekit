@@ -1,341 +1,268 @@
 #include "DGKSound.h"
-#include <cstddef>
+
+static DGKSound* FindSound(int iSound)
+{
+	auto it = soundRef.find(iSound);
+	return it != soundRef.end() ? &it->second : nullptr;
+}
+
+// Restarts looping sounds and streams music; called once per frame
+void UpdateAudio()
+{
+	for (auto& [id, sound] : soundRef)
+		if (sound.looping && !sound.paused && !IsSoundPlaying(sound.sound))
+			PlaySound(sound.sound);
+
+	for (auto& [id, music] : musicRef)
+		UpdateMusicStream(music.music);
+}
 
 void dbLoadSound(const char* szFilename, int iSound)
 {
-	DGKSound _sound;
-	_sound.id = iSound;
-	_sound.looping = false;
-	_sound.volume = 1.0f;
-	_sound.pitch = 1.0f;
-	_sound.sound = LoadSound(szFilename);
-	soundRef.push_back(_sound);
+	Sound sound = LoadSound(szFilename);
+	if (!IsSoundValid(sound))
+	{
+		std::cerr << "DarkGameKit: dbLoadSound could not load \"" << szFilename << "\"\n";
+		return;
+	}
+
+	dbDeleteSound(iSound);
+	DGKSound entry;
+	entry.id = iSound;
+	entry.sound = sound;
+	entry.speed = (int)sound.stream.sampleRate;
+	soundRef[iSound] = entry;
 }
 
 void dbLoad3DSound(const char* szFilename, int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	// 3D positioning is not supported; the sound plays as a normal sound
+	dbLoadSound(szFilename, iSound);
 }
 
 void dbSaveSound(const char* szFilename, int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbDeleteSound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	DGKSound* sound = FindSound(iSound);
+	if (sound == nullptr)
+		return;
+
+	if (sound->alias)
 	{
-		for (int i = 0; i < soundRef.size(); i++)
+		UnloadSoundAlias(sound->sound);
+		soundRef.erase(iSound);
+		return;
+	}
+
+	// clones share this sound's samples, so they go first
+	for (auto it = soundRef.begin(); it != soundRef.end();)
+	{
+		if (it->second.alias && it->second.source == iSound)
 		{
-			if (soundRef[i].id == iSound)
-			{
-				UnloadSound(soundRef[i].sound);
-			}
-			else
-			{
-				//error
-			}
+			UnloadSoundAlias(it->second.sound);
+			it = soundRef.erase(it);
+		}
+		else
+		{
+			++it;
 		}
 	}
-	else
-	{
-		//error
-	}
+
+	sound = FindSound(iSound);
+	UnloadSound(sound->sound);
+	soundRef.erase(iSound);
 }
 
-void dbCloneSound(int iDestination, int iSource) { }
+void dbCloneSound(int iDestination, int iSource)
+{
+	DGKSound* source = FindSound(iSource);
+	if (source == nullptr || iDestination == iSource)
+		return;
+
+	// a clone of a clone shares the original's samples
+	int original = source->alias ? source->source : iSource;
+	if (iDestination == original)
+		return;
+
+	dbDeleteSound(iDestination);
+	source = FindSound(iSource);
+	DGKSound entry = *source;
+	entry.id = iDestination;
+	entry.alias = true;
+	entry.source = original;
+	entry.looping = false;
+	entry.paused = false;
+	entry.sound = LoadSoundAlias(source->sound);
+	soundRef[iDestination] = entry;
+}
 
 void dbPlaySound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				PlaySound(soundRef[i].sound);
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->looping = false;
+		sound->paused = false;
+		PlaySound(sound->sound);
 	}
 }
 
 void dbLoopSound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				soundRef[i].looping = true;
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->looping = true;
+		sound->paused = false;
+		if (!IsSoundPlaying(sound->sound))
+			PlaySound(sound->sound);
 	}
 }
 
 void dbStopSound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				soundRef[i].looping = false;
-				StopSound(soundRef[i].sound);
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->looping = false;
+		sound->paused = false;
+		StopSound(sound->sound);
 	}
 }
 
 void dbPauseSound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				soundRef[i].looping = false;
-				PauseSound(soundRef[i].sound);
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->paused = true;
+		PauseSound(sound->sound);
 	}
 }
 
 void dbResumeSound(int iSound)
 {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				ResumeSound(soundRef[i].sound);
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->paused = false;
+		ResumeSound(sound->sound);
 	}
 }
 
-
 void dbPositionSound(int iSound, float fX, float fY, float fZ)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbRecordSound(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbStopRecordingSound(void)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
+// iPan: -10000 (left) to 10000 (right)
 void dbSetSoundPan(int iSound, int iPan)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-}
-
-void dbSetSoundSpeed(int iSound, int iFrequency) {
-	if (dbSoundExist(iSound) == 1)
+	if (DGKSound* sound = FindSound(iSound))
 	{
-		float _pitch = iFrequency * 0.000125f;
-
-		if (_pitch <= 0)
-			_pitch = 1;
-
-		for (int i = 0; i < soundRef.size(); i++)
-		{
-			if (soundRef[i].id == iSound)
-			{
-				soundRef[i].pitch = _pitch;
-				//std::cout << "pitch " << _pitch << std::endl;
-				SetSoundPitch(soundRef[i].sound, soundRef[i].pitch);
-			}
-			else
-			{
-				//error
-			}
-		}
-	}
-	else
-	{
-		//error
+		sound->pan = std::clamp(iPan, -10000, 10000);
+		SetSoundPan(sound->sound, sound->pan / 10000.0f);
 	}
 }
 
+// iFrequency: playback rate in Hz; the file's own sample rate plays at normal speed
+void dbSetSoundSpeed(int iSound, int iFrequency)
+{
+	DGKSound* sound = FindSound(iSound);
+	if (sound == nullptr || iFrequency <= 0 || sound->sound.stream.sampleRate == 0)
+		return;
+
+	sound->speed = iFrequency;
+	SetSoundPitch(sound->sound, (float)iFrequency / (float)sound->sound.stream.sampleRate);
+}
+
+// iVolume: 0 to 100
 void dbSetSoundVolume(int iSound, int iVolume)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	if (DGKSound* sound = FindSound(iSound))
+	{
+		sound->volume = std::clamp(iVolume, 0, 100);
+		SetSoundVolume(sound->sound, sound->volume / 100.0f);
+	}
 }
 
 void dbPositionListener(float fX, float fY, float fZ)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbRotateListener(float fX, float fY, float fZ)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 void dbScaleListener(float fScale)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
+	DGK_NOT_IMPLEMENTED();
 }
 
 int dbSoundExist(int iSound)
 {
-	int sound_id = 0;
-	for (int i = 0; i < soundRef.size(); i++)
-	{
-		if (soundRef[i].id == iSound)
-		{
-			sound_id = 1;
-		}
-
-		if (sound_id == 1)
-			break;
-	}
-
-	return sound_id;
+	return FindSound(iSound) != nullptr ? 1 : 0;
 }
 
 int dbSoundType(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	return 0; // all sounds are normal (not 3D) sounds
 }
 
 int dbSoundPlaying(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound && IsSoundPlaying(sound->sound) ? 1 : 0;
 }
 
 int dbSoundLooping(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound && sound->looping ? 1 : 0;
 }
 
 int dbSoundPaused(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound && sound->paused ? 1 : 0;
 }
 
-float dbSoundPositionX(int iSound)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbSoundPositionY(int iSound)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbSoundPositionZ(int iSound)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
+float dbSoundPositionX(int iSound) { return 0.0f; }
+float dbSoundPositionY(int iSound) { return 0.0f; }
+float dbSoundPositionZ(int iSound) { return 0.0f; }
 
 int dbSoundPan(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound ? sound->pan : 0;
 }
 
 int dbSoundSpeed(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound ? sound->speed : 0;
 }
 
 int dbSoundVolume(int iSound)
 {
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
+	DGKSound* sound = FindSound(iSound);
+	return sound ? sound->volume : 0;
 }
 
-float dbListenerPositionX(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbListenerPositionY(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbListenerPositionZ(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbListenerAngleX(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbListenerAngleY(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
-
-float dbListenerAngleZ(void)
-{
-	std::cout << __func__ << " NOT IMPLEMENTED" << std::endl;
-	return NULL;
-}
+float dbListenerPositionX(void) { return 0.0f; }
+float dbListenerPositionY(void) { return 0.0f; }
+float dbListenerPositionZ(void) { return 0.0f; }
+float dbListenerAngleX(void) { return 0.0f; }
+float dbListenerAngleY(void) { return 0.0f; }
+float dbListenerAngleZ(void) { return 0.0f; }
