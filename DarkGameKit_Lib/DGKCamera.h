@@ -1,0 +1,93 @@
+#pragma once
+// DarkGDK camera commands. The overloads without a camera number use the current camera.
+
+void dbMakeCamera(int iID);
+void dbDeleteCamera(int iID);
+void dbSetCurrentCamera(int iID);
+int dbCameraExist(int iID);
+
+void dbAutoCamOn(void);
+void dbAutoCamOff(void);
+
+void dbPositionCamera(float fX, float fY, float fZ);
+void dbPositionCamera(int iID, float fX, float fY, float fZ);
+void dbPositionCamera(int iID, int iVector);
+void dbRotateCamera(float fX, float fY, float fZ);
+void dbRotateCamera(int iID, float fX, float fY, float fZ);
+void dbRotateCamera(int iID, int iVector);
+void dbXRotateCamera(float fX);
+void dbXRotateCamera(int iID, float fX);
+void dbYRotateCamera(float fY);
+void dbYRotateCamera(int iID, float fY);
+void dbZRotateCamera(float fZ);
+void dbZRotateCamera(int iID, float fZ);
+void dbPointCamera(float fX, float fY, float fZ);
+void dbPointCamera(int iID, float fX, float fY, float fZ);
+void dbMoveCamera(float fStep);
+void dbMoveCamera(int iID, float fStep);
+void dbTurnCameraLeft(float fAngle);
+void dbTurnCameraLeft(int iID, float fAngle);
+void dbTurnCameraRight(float fAngle);
+void dbTurnCameraRight(int iID, float fAngle);
+void dbPitchCameraUp(float fAngle);
+void dbPitchCameraUp(int iID, float fAngle);
+void dbPitchCameraDown(float fAngle);
+void dbPitchCameraDown(int iID, float fAngle);
+void dbRollCameraLeft(float fAngle);
+void dbRollCameraLeft(int iID, float fAngle);
+void dbRollCameraRight(float fAngle);
+void dbRollCameraRight(int iID, float fAngle);
+void dbSetCameraRotationXYZ(void);
+void dbSetCameraRotationXYZ(int iID);
+void dbSetCameraRotationZYX(void);
+void dbSetCameraRotationZYX(int iID);
+void dbSetCameraToFollow(float fX, float fY, float fZ, float fAngle, float fDistance, float fHeight, float fSmooth, int iCollision);
+void dbSetCameraToFollow(int iID, float fX, float fY, float fZ, float fAngle, float fDistance, float fHeight, float fSmooth, int iCollision);
+void dbSetCameraToObjectOrientation(int iObjectID);
+void dbSetCameraToObjectOrientation(int iID, int iObjectID);
+void dbControlCameraUsingArrowKeys(int iID, float fVelocity, float fTurnSpeed);
+
+void dbSetCameraFOV(float fAngle);
+void dbSetCameraFOV(int iID, float fAngle);
+void dbSetCameraRange(float fFront, float fBack);
+void dbSetCameraRange(int iID, float fFront, float fBack);
+void dbSetCameraView(int iLeft, int iTop, int iRight, int iBottom);
+void dbSetCameraView(int iID, int iLeft, int iTop, int iRight, int iBottom);
+void dbSetCameraAspect(float fAspect);
+void dbSetCameraAspect(int iID, float fAspect);
+void dbSetCameraClip(int iID, int iOnOff, float fX, float fY, float fZ, float fNX, float fNY, float fNZ);
+void dbSetCameraToImage(int iID, int iImage, int iWidth, int iHeight);
+void dbSetCameraToImage(int iID, int iImage, int iWidth, int iHeight, int iGenAlpha);
+void dbSetCamerasToStereoscopic(int iMode, int iCameraLeft, int iCameraRight, int iBackLeft, int iBackRight);
+void dbSetCameraSwitchBank(int iID, int iBank);
+void dbClearCameraView(unsigned int dwColorValue);
+void dbClearCameraView(int iID, unsigned int dwColorValue);
+
+void dbBackdropOn(void);
+void dbBackdropOn(int iID);
+void dbBackdropOff(void);
+void dbBackdropOff(int iID);
+void dbColorBackdrop(unsigned int dwColor);
+void dbColorBackdrop(int iID, unsigned int dwColor);
+void dbTextureBackdrop(int iImage);
+void dbTextureBackdrop(int iID, int iImage);
+void dbScrollBackdrop(int iU, int iV);
+void dbScrollBackdrop(int iID, int iU, int iV);
+
+float dbCameraPositionX(void);
+float dbCameraPositionX(int iID);
+float dbCameraPositionY(void);
+float dbCameraPositionY(int iID);
+float dbCameraPositionZ(void);
+float dbCameraPositionZ(int iID);
+float dbCameraAngleX(void);
+float dbCameraAngleX(int iID);
+float dbCameraAngleY(void);
+float dbCameraAngleY(int iID);
+float dbCameraAngleZ(void);
+float dbCameraAngleZ(int iID);
+float dbCameraLookX(int iID);
+float dbCameraLookY(int iID);
+float dbCameraLookZ(int iID);
+void dbSetVector3ToCameraPosition(int iVector, int iID);
+void dbSetVector3ToCameraRotation(int iVector, int iID);

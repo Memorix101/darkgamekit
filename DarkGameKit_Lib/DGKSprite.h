@@ -12,6 +12,7 @@ void dbShowAllSprites ( void );
 void dbMoveSprite ( int iSprite, float fVelocity );
 void dbOffsetSprite ( int iSprite, int iX, int iY );
 void dbScaleSprite ( int iSprite, float fScale );
+void dbScaleSprite ( int iSprite, int iScale );
 void dbSizeSprite ( int iSprite, int iX, int iY );
 void dbStretchSprite ( int iSprite, int iX, int iY );
 void dbRotateSprite ( int iSprite, float fAngle );
@@ -26,6 +27,14 @@ void dbSetSpriteImage ( int iSprite, int iImage );
 void dbSetSpriteAlpha ( int iSprite, int iAlpha );
 void dbSetSpriteDiffuse ( int iSprite, int iRed, int iGreen, int iBlue );
 void dbSetSpriteTextureCoord ( int iSprite, int iVertex, float fU, float fV );
+inline void dbSetSpriteTextureCoordinates ( int iSprite, int iVertex, float fU, float fV ) { dbSetSpriteTextureCoord ( iSprite, iVertex, fU, fV ); }
+void dbSetSpriteResize ( int iMode );
+void dbSetSpriteResize ( int iMode, float fGlobalOffsetX, float fGlobalScaleX );
+void dbSetSpriteFilterMode ( int iMode );
+void dbPasteImage ( int iImage, int iX, int iY, float fU, float fV );
+void dbPasteImageEx ( int iImage, int iX, int iY, float fU, float fV, int iTransparent );
+void dbSaveSpriteBack ( void );
+void dbRestoreSpriteBack ( void );
 
 int dbSpriteExist ( int iSprite );
 int dbSpriteX ( int iSprite );
@@ -48,3 +57,4 @@ int dbSpriteRed ( int iSprite );
 int dbSpriteGreen ( int iSprite );
 int dbSpriteBlue ( int iSprite );
 int dbSpriteVisible ( int iSprite );
+int dbSpritePriority ( int iSprite );

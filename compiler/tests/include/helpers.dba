@@ -1,0 +1,4 @@
+rem included by semantics.dba: appended after the main program
+function helper(v)
+  r = v * 100
+endfunction r

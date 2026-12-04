@@ -2,7 +2,7 @@
 // Dark GDK - The Game Creators - www.thegamecreators.com
 
 // include DarkGDK header file
-#include "DarkGDK.h"
+#include <DarkGameKit.h>
 
 void DarkGDK ( void )
 {
@@ -30,4 +30,11 @@ void DarkGDK ( void )
 		// update the screen
 		dbSync ( );
 	}
+}
+
+int main(void)
+{
+	StartGDK();
+	DarkGDK();
+	return 0;
 }

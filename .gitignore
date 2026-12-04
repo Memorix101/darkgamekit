@@ -31,6 +31,13 @@ obj/
 # editors / IDEs (machine-specific settings)
 .vscode/
 .idea/
+# the VS Code extension's launch configuration is part of it
+!ide/vscode/.vscode/
+
+# VS Code extension (ide/vscode)
+node_modules/
+*.vsix
+.vscode-test/
 
 # source control leftovers
 vssver2.scc

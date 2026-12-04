@@ -3,8 +3,7 @@
 
 // include DarkGDK header file and because we're using
 // files from Dark Shader include the Dark Shader header
-#include "DarkGDK.h"
-#include "ShaderData.h"
+#include <DarkGameKit.h>
 
 
 void DarkGDK ( void )
@@ -70,4 +69,11 @@ void DarkGDK ( void )
 		/// update the screen, camera 1 is shown
 		dbSync ( );
 	}
+}
+
+int main(void)
+{
+	StartGDK();
+	DarkGDK();
+	return 0;
 }

@@ -35,5 +35,58 @@ Targets:
 | `DarkGameKit_Test` | sandbox for trying commands (`DarkGameKit/main.cpp`) |
 | `GettingStarted` | `examples/Getting Started` |
 | `DarkInvaders` | `examples/Dark Invaders` |
+| `SpriteShowcase` | `examples/Sprite Showcase` |
+| `ImageShowcase` | `examples/Image Showcase` |
+| `Objects3D` | `examples/3D Objects` |
+| `GameLevel` | `examples/Game Level` |
+| `Terrain` | `examples/Terrain` |
+| `ShadersBeginner` | `examples/Shaders - Beginner` |
+| `ShadersAdvanced` | `examples/Shaders - Advanced` |
+| `AnimationShowcase` | `examples/Animation Showcase` |
+| `ShadingShowcase` | `examples/Shading Showcase` (media from `docs/DBPro/examples/basic3d`) |
 
 Each program's media is copied next to its executable after the build.
+
+## Status
+
+The library follows the DarkGDK API: same function names and signatures, so DarkGDK
+programs compile against `DarkGameKit.h`. The 2D and system modules (Basic2D, Bitmap,
+Core, Display, File, Image, Input, Memblocks, Music, Sound, Sprites, System, Text) and
+the 3D modules (Vectors, Camera, Light, Objects with .x and .dbo models, Matrix, Terrain,
+Particles) are implemented on an OpenGL 3.3 renderer that reproduces Direct3D 9's
+fixed-function look. HLSL effects (.fx) and Dark Shader camera effects run: their HLSL is
+translated to GLSL with glslang and SPIRV-Cross, which CMake downloads alongside raylib
+(`-DDGK_HLSL=OFF` leaves them out; objects with effects are then drawn without them).
+Texture mapping and shading modes (sphere, cube, bump mapping; cartoon, rainbow, reflection
+and shadow shading) follow DBPro's built-in effects and stencil passes.
+Mesh memblocks, image blocks, gamma, the screen quad (`dbSetScreenEffect`), stereoscopic
+cameras and sound recording (through raylib's miniaudio) work as well.
+Multiplayer (DBPro's net game commands over TCP/IP, with host migration) and FTP run on
+their own sockets (Winsock on Windows, BSD sockets elsewhere).
+Physics (DBPro's ODE and Bullet commands: rigid bodies, joints, rays, the character
+controller and ragdolls) runs on Bullet 3, which CMake downloads alongside raylib
+(`-DDGK_BULLET=OFF` leaves it out; the commands then only warn). The functions keep the
+names of DBPro's physics DLL (`ODE_Start`, `BPhys_RagDollBegin`).
+Animations (video) play MPEG-1 and classic AVI files (Cinepak, Microsoft Video 1, RLE,
+uncompressed) on every platform, and any format Media Foundation reads on Windows.
+See `test/TODO.md` for the roadmap.
+
+`compiler/` holds dgkc, the DarkBASIC Professional compiler: it translates `.dba` files and
+`.dbpro` projects into C++ that calls DarkGameKit and builds them into native programs
+(`dgkc game.dba --run`). It is written in C# and published with NativeAOT as one executable;
+see `compiler/README.md`.
+
+`ide/vscode` is the IDE: a VS Code extension for DarkBASIC programs with highlighting of every
+DBPro command, DBPro's help on hover and Shift+F1, completion, parameter hints, outline and
+Go to Definition, dgkc's errors in the editor, F5 to compile and run in a debugger
+(breakpoints, stepping, variables) and Ctrl+F5 to run without it. It also has a form for
+project settings, and an export that puts the finished program into a folder with its media
+(DBPro's "Build Final"). See `ide/vscode/README.md`.
+
+`tools/commands` holds the DarkBASIC Pro command table:
+
+- `extract.py <DBPro checkout>` rebuilds `commands.json` from the
+  [DarkBASIC Pro sources](https://github.com/Dark-Basic-Software-Limited/Dark-Basic-Pro):
+  every BASIC command with its DarkGDK function. The compiler uses it to translate
+  DarkBASIC programs to C++.
+- `coverage.py [category...]` shows how many commands DarkGameKit provides.

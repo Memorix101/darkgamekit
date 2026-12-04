@@ -8,8 +8,12 @@ project(DarkGameKit
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+# the checkout, also when another project adds it with add_subdirectory (dgkc does)
+set(DGK_ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE INTERNAL "DarkGameKit checkout")
 
 option(DGK_BUILD_EXAMPLES "Build the DarkGameKit examples" ON)
+option(DGK_BASIC "Build DarkBASIC programs with the dgkc compiler (needs the .NET SDK)" OFF)
+option(DGK_HLSL "Run HLSL effects (translated to GLSL with glslang and SPIRV-Cross)" ON)
 
 # ---------------------------------------------------------------------------
 # raylib
@@ -29,24 +33,156 @@ if (NOT raylib_FOUND)
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(raylib)
     set_target_properties(raylib PROPERTIES FOLDER "Dependencies")
+    # DarkBASIC loads BMP, JPG, TGA, DDS and PNG; raylib leaves JPG and TGA out by default
+    target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1 SUPPORT_FILEFORMAT_TGA=1)
+endif()
+
+# ---------------------------------------------------------------------------
+# glslang and SPIRV-Cross
+# DarkBASIC effects are Direct3D 9 HLSL (.fx). glslang compiles their shaders
+# to SPIR-V and SPIRV-Cross turns that into GLSL 330 for raylib's OpenGL.
+# ---------------------------------------------------------------------------
+if (DGK_HLSL)
+    include(FetchContent)
+    set(ENABLE_OPT OFF CACHE BOOL "" FORCE)
+    set(ENABLE_HLSL ON CACHE BOOL "" FORCE)
+    set(ENABLE_GLSLANG_BINARIES OFF CACHE BOOL "" FORCE)
+    set(ENABLE_SPVREMAPPER OFF CACHE BOOL "" FORCE)
+    set(ENABLE_CTEST OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLSLANG_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(BUILD_EXTERNAL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(glslang
+        URL https://github.com/KhronosGroup/glslang/archive/refs/tags/16.7.0.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    set(SPIRV_CROSS_CLI OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_HLSL OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_MSL OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_CPP OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_REFLECT OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_C_API OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_ENABLE_UTIL OFF CACHE BOOL "" FORCE)
+    set(SPIRV_CROSS_SKIP_INSTALL ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(spirv_cross
+        URL https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(glslang spirv_cross)
+    foreach(dep glslang glslang-default-resource-limits spirv-cross-core spirv-cross-glsl)
+        if (TARGET ${dep})
+            set_target_properties(${dep} PROPERTIES FOLDER "Dependencies")
+        endif()
+    endforeach()
+endif()
+
+# ---------------------------------------------------------------------------
+# pl_mpeg: MPEG-1 video for the Animation commands (a single header)
+# ---------------------------------------------------------------------------
+include(FetchContent)
+FetchContent_Declare(pl_mpeg
+    URL https://github.com/phoboslab/pl_mpeg/archive/c871f2be022ece7ef4f64230b4fb8e1fb9eb6023.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(pl_mpeg) # no CMakeLists.txt: only downloads it
+
+# ---------------------------------------------------------------------------
+# Bullet Physics: DBPro's physics commands (ODE_* and BPhys_*, see DGKBullet.cpp)
+# Only the release archive is downloaded; DarkGameKit compiles the three core
+# libraries itself instead of running Bullet's own build (demos, tests, Python).
+# A local copy can be used with -DFETCHCONTENT_SOURCE_DIR_BULLET3=<path>.
+# ---------------------------------------------------------------------------
+option(DGK_BULLET "Build the physics commands on Bullet Physics" ON)
+if (DGK_BULLET)
+    FetchContent_Declare(bullet3
+        URL https://github.com/bulletphysics/bullet3/archive/refs/tags/3.25.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR dgk-download-only) # no CMakeLists.txt there: MakeAvailable only downloads
+    FetchContent_MakeAvailable(bullet3)
+    file(GLOB_RECURSE DGK_BULLET_SOURCES CONFIGURE_DEPENDS
+        "${bullet3_SOURCE_DIR}/src/LinearMath/*.cpp"
+        "${bullet3_SOURCE_DIR}/src/BulletCollision/*.cpp"
+        "${bullet3_SOURCE_DIR}/src/BulletDynamics/*.cpp")
+    add_library(DGKBulletPhysics STATIC ${DGK_BULLET_SOURCES})
+    target_include_directories(DGKBulletPhysics PUBLIC "${bullet3_SOURCE_DIR}/src")
+    if (MSVC)
+        target_compile_options(DGKBulletPhysics PRIVATE /W0 /MP)
+    else()
+        target_compile_options(DGKBulletPhysics PRIVATE -w)
+    endif()
+    set_target_properties(DGKBulletPhysics PROPERTIES FOLDER "Dependencies" POSITION_INDEPENDENT_CODE ON)
 endif()
 
 # ---------------------------------------------------------------------------
 # DarkGameKit library
 # ---------------------------------------------------------------------------
 add_library(DarkGameKit STATIC
+    DarkGameKit_Lib/DGK3DCore.cpp
+    DarkGameKit_Lib/DGK3DExtras.cpp
+    DarkGameKit_Lib/DGKAnimation.cpp
     DarkGameKit_Lib/DGKBase.cpp
+    DarkGameKit_Lib/DGKBasic2D.cpp
+    DarkGameKit_Lib/DGKBitmap.cpp
+    DarkGameKit_Lib/DGKBullet.cpp
+    DarkGameKit_Lib/DGKBulletCharacter.cpp
+    DarkGameKit_Lib/DGKBulletRagdoll.cpp
+    DarkGameKit_Lib/DGKCamera.cpp
     DarkGameKit_Lib/DGKCore.cpp
     DarkGameKit_Lib/DGKDisplay.cpp
+    DarkGameKit_Lib/DGKEffectFX.cpp
+    DarkGameKit_Lib/DGKEffectHLSL.cpp
+    DarkGameKit_Lib/DGKFTP.cpp
+    DarkGameKit_Lib/DGKFile.cpp
     DarkGameKit_Lib/DGKImage.cpp
     DarkGameKit_Lib/DGKInput.cpp
+    DarkGameKit_Lib/DGKLight.cpp
+    DarkGameKit_Lib/DGKLoadDBO.cpp
+    DarkGameKit_Lib/DGKLoadX.cpp
+    DarkGameKit_Lib/DGKMatrix.cpp
+    DarkGameKit_Lib/DGKMemblock.cpp
+    DarkGameKit_Lib/DGKMultiplayer.cpp
     DarkGameKit_Lib/DGKMusic.cpp
+    DarkGameKit_Lib/DGKObject.cpp
+    DarkGameKit_Lib/DGKObjectCollision.cpp
+    DarkGameKit_Lib/DGKObjectLook.cpp
+    DarkGameKit_Lib/DGKParticles.cpp
+    DarkGameKit_Lib/DGKPlatformPosix.cpp
+    DarkGameKit_Lib/DGKPlatformWin.cpp
+    DarkGameKit_Lib/DGKRender.cpp
+    DarkGameKit_Lib/DGKRender3D.cpp
+    DarkGameKit_Lib/DGKShaderData.cpp
+    DarkGameKit_Lib/DGKSocket.cpp
     DarkGameKit_Lib/DGKSound.cpp
+    DarkGameKit_Lib/DGKSoundRecord.cpp
     DarkGameKit_Lib/DGKSprite.cpp
+    DarkGameKit_Lib/DGKStencil.cpp
+    DarkGameKit_Lib/DGKSystem.cpp
+    DarkGameKit_Lib/DGKTerrain.cpp
     DarkGameKit_Lib/DGKText.cpp
+    DarkGameKit_Lib/DGKVector.cpp
+    DarkGameKit_Lib/DGKVideo.cpp
+    DarkGameKit_Lib/DGKVideoAVI.cpp
+    DarkGameKit_Lib/DGKVideoSystem.cpp
 )
 target_include_directories(DarkGameKit PUBLIC DarkGameKit_Lib)
+target_include_directories(DarkGameKit PRIVATE ${pl_mpeg_SOURCE_DIR})
 target_link_libraries(DarkGameKit PUBLIC raylib)
+find_package(Threads REQUIRED)
+target_link_libraries(DarkGameKit PUBLIC Threads::Threads) # the multiplayer network thread
+if (WIN32)
+    # Media Foundation: the system's video decoders (WMV, MP4, ...)
+    target_link_libraries(DarkGameKit PRIVATE mfplat mfreadwrite mfuuid ole32 propsys)
+    target_link_libraries(DarkGameKit PUBLIC ws2_32) # multiplayer and FTP sockets
+endif()
+if (DGK_HLSL)
+    target_link_libraries(DarkGameKit PRIVATE glslang glslang-default-resource-limits spirv-cross-glsl)
+    target_compile_definitions(DarkGameKit PRIVATE DGK_HLSL=1 ENABLE_HLSL)
+endif()
+if (DGK_BULLET)
+    target_link_libraries(DarkGameKit PUBLIC DGKBulletPhysics)
+    target_compile_definitions(DarkGameKit PRIVATE DGK_BULLET=1)
+endif()
+if (UNIX)
+    target_link_libraries(DarkGameKit PUBLIC ${CMAKE_DL_LIBS})
+endif()
 if (MSVC)
     target_compile_definitions(DarkGameKit PUBLIC _CRT_SECURE_NO_WARNINGS)
     target_compile_options(DarkGameKit PRIVATE /W3 /utf-8)
@@ -57,16 +193,24 @@ set_target_properties(DarkGameKit PROPERTIES FOLDER "DarkGameKit")
 
 # ---------------------------------------------------------------------------
 # Programs
-# dgk_add_program(<target> SOURCES <files...> MEDIA <files or folders...>)
+# dgk_add_program(<target> SOURCES <files...> MEDIA <files or folders...> ICON <file.ico>)
 # MEDIA is copied next to the executable after each build, and the program
 # runs from there, so relative paths like "Assets\\ship.png" resolve.
+# ICON replaces the DarkGameKit icon on Windows (the executable's and the window's).
 # ---------------------------------------------------------------------------
 function(dgk_add_program target)
-    cmake_parse_arguments(ARG "" "" "SOURCES;MEDIA" ${ARGN})
+    cmake_parse_arguments(ARG "" "ICON" "SOURCES;MEDIA" ${ARGN})
     add_executable(${target} ${ARG_SOURCES})
     target_link_libraries(${target} PRIVATE DarkGameKit)
-    if (WIN32)
-        target_sources(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/assets/dgk.rc")
+    if (WIN32 AND ARG_ICON)
+        # GLFW_ICON is the icon GLFW gives the window; the program then keeps it (DGKBase.cpp)
+        cmake_path(ABSOLUTE_PATH ARG_ICON NORMALIZE OUTPUT_VARIABLE icon)
+        set(rc "${CMAKE_CURRENT_BINARY_DIR}/${target}_icon.rc")
+        file(CONFIGURE OUTPUT "${rc}" CONTENT "GLFW_ICON ICON \"@icon@\"\n" @ONLY)
+        set_source_files_properties("${rc}" PROPERTIES OBJECT_DEPENDS "${icon}")
+        target_sources(${target} PRIVATE "${rc}")
+    elseif (WIN32)
+        target_sources(${target} PRIVATE "${DGK_ROOT_DIR}/assets/dgk.rc")
     endif()
     if (MSVC)
         target_compile_options(${target} PRIVATE /utf-8)
@@ -89,8 +233,54 @@ function(dgk_add_program target)
     endforeach()
 endfunction()
 
+# ---------------------------------------------------------------------------
+# DarkBASIC programs (DGK_BASIC)
+# dgk_add_basic_program(<target> SOURCE <program.dba or .dbpro> MEDIA <...>)
+# dgkc (compiler/DarkBasicCompiler) is built with the .NET SDK and translates
+# the program to C++ at build time; the result is an ordinary program target.
+# ---------------------------------------------------------------------------
+if (DGK_BASIC)
+    find_program(DGK_DOTNET dotnet REQUIRED)
+    set(DGKC_DIR "${CMAKE_BINARY_DIR}/dgkc")
+    file(GLOB DGKC_SOURCES CONFIGURE_DEPENDS "${DGK_ROOT_DIR}/compiler/DarkBasicCompiler/*.cs")
+    add_custom_command(
+        OUTPUT "${DGKC_DIR}/dgkc.dll"
+        COMMAND "${DGK_DOTNET}" build "${DGK_ROOT_DIR}/compiler/DarkBasicCompiler/DarkBasicCompiler.csproj"
+                -c Release -o "${DGKC_DIR}" --nologo -v quiet
+        DEPENDS ${DGKC_SOURCES}
+                "${DGK_ROOT_DIR}/compiler/DarkBasicCompiler/DarkBasicCompiler.csproj"
+                "${DGK_ROOT_DIR}/compiler/runtime/DBProRuntime.h"
+                "${DGK_ROOT_DIR}/tools/commands/commands.json"
+        COMMENT "Building dgkc"
+        VERBATIM)
+    add_custom_target(dgkc DEPENDS "${DGKC_DIR}/dgkc.dll")
+    set_target_properties(dgkc PROPERTIES FOLDER "DarkGameKit")
+endif()
+
+function(dgk_add_basic_program target)
+    if (NOT DGK_BASIC)
+        message(FATAL_ERROR "dgk_add_basic_program needs -DDGK_BASIC=ON")
+    endif()
+    cmake_parse_arguments(ARG "" "SOURCE" "MEDIA" ${ARGN})
+    cmake_path(ABSOLUTE_PATH ARG_SOURCE BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE source)
+    cmake_path(GET source PARENT_PATH source_dir)
+    set(out "${CMAKE_CURRENT_BINARY_DIR}/basic/${target}")
+    file(GLOB basic_files "${source_dir}/*.dba" "${source_dir}/*.DBA" "${source_dir}/*.dbpro" "${source_dir}/*.DBPRO")
+    add_custom_command(
+        OUTPUT "${out}/${target}.cpp" "${out}/DBProRuntime.h"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${out}"
+        COMMAND "${DGK_DOTNET}" "${DGKC_DIR}/dgkc.dll" "${source}" -o "${out}/${target}.cpp" --dgk "${DGK_ROOT_DIR}"
+        DEPENDS "${source}" ${basic_files} dgkc "${DGKC_DIR}/dgkc.dll"
+        COMMENT "dgkc ${ARG_SOURCE}"
+        VERBATIM)
+    dgk_add_program(${target} SOURCES "${out}/${target}.cpp" MEDIA ${ARG_MEDIA})
+    target_include_directories(${target} PRIVATE "${out}")
+    set_target_properties(${target} PROPERTIES FOLDER "DarkBASIC")
+endfunction()
+
 set(GETTING_STARTED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/examples/Getting Started")
 set(DARK_INVADERS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/examples/Dark Invaders")
+set(MEDIA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/examples/Media")
 
 dgk_add_program(DarkGameKit_Test
     SOURCES DarkGameKit/main.cpp
@@ -113,4 +303,62 @@ if (DGK_BUILD_EXAMPLES)
             "examples/Dark Invaders/Player.cpp"
             "examples/Dark Invaders/Sound.cpp"
             "examples/Dark Invaders/backdrop.cpp")
+
+    dgk_add_program(SpriteShowcase
+        SOURCES "examples/Sprite Showcase/Main.cpp"
+        MEDIA "${MEDIA_DIR}/animspr.bmp" "${MEDIA_DIR}/ship.bmp" "${MEDIA_DIR}/backdrop.jpg")
+
+    dgk_add_program(ImageShowcase
+        SOURCES "examples/Image Showcase/Main.cpp"
+        MEDIA "${MEDIA_DIR}/image.bmp")
+
+    file(GLOB OBJECTS_MEDIA
+        "examples/3D Objects/*.X" "examples/3D Objects/*.x"
+        "examples/3D Objects/*.dds" "examples/3D Objects/*.TGA")
+    dgk_add_program(Objects3D
+        SOURCES "examples/3D Objects/Main.cpp"
+        MEDIA ${OBJECTS_MEDIA})
+
+    dgk_add_program(GameLevel
+        SOURCES "examples/Game Level/Main.cpp"
+        MEDIA "${CMAKE_CURRENT_SOURCE_DIR}/examples/Game Level/media")
+
+    file(GLOB TERRAIN_MEDIA
+        "examples/Terrain/*.jpg" "examples/Terrain/*.bmp" "examples/Terrain/*.x")
+    dgk_add_program(ShadersBeginner
+        SOURCES "examples/Shaders - Beginner/Main.cpp"
+        MEDIA "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Beginner/DetailMapping.dbs"
+              "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Beginner/door1.jpg"
+              "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Beginner/ground.jpg")
+
+    dgk_add_program(ShadersAdvanced
+        SOURCES "examples/Shaders - Advanced/Main.cpp"
+        MEDIA "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Advanced/Bloom.dbs"
+              "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Advanced/Quad.fx"
+              "${CMAKE_CURRENT_SOURCE_DIR}/examples/Shaders - Advanced/detail.jpg")
+
+    dgk_add_program(Terrain
+        SOURCES "examples/Terrain/Main.cpp"
+        MEDIA ${TERRAIN_MEDIA})
+
+    dgk_add_program(AnimationShowcase
+        SOURCES "examples/Animation Showcase/Main.cpp"
+        MEDIA "${MEDIA_DIR}/avi")
+    # media of DBPro's Basic3D showcase, from its help files in docs/
+    set(BASIC3D_DIR "${CMAKE_CURRENT_SOURCE_DIR}/docs/DBPro/examples/basic3d")
+    dgk_add_program(ShadingShowcase
+        SOURCES "examples/Shading Showcase/Main.cpp"
+        MEDIA "${BASIC3D_DIR}/microid.bmp" "${BASIC3D_DIR}/a.bmp" "${BASIC3D_DIR}/b.bmp" "${BASIC3D_DIR}/c.bmp"
+              "${BASIC3D_DIR}/e.bmp" "${BASIC3D_DIR}/bump.bmp" "${BASIC3D_DIR}/shade.bmp" "${BASIC3D_DIR}/edge.bmp"
+              "${BASIC3D_DIR}/rainbow.TGA" "${BASIC3D_DIR}/space.wav" "${BASIC3D_DIR}/models" "${BASIC3D_DIR}/sky")
+endif()
+
+# the compiler's test programs (compiler/tests/run_tests.py builds and runs them)
+if (DGK_BASIC)
+    file(GLOB DGK_BASIC_TESTS "${CMAKE_CURRENT_SOURCE_DIR}/compiler/tests/*.dba")
+    foreach(test IN LISTS DGK_BASIC_TESTS)
+        cmake_path(GET test STEM name)
+        dgk_add_basic_program(dgkc_test_${name} SOURCE "${test}")
+        set_target_properties(dgkc_test_${name} PROPERTIES FOLDER "DarkBASIC/Tests")
+    endforeach()
 endif()

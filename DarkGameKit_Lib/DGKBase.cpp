@@ -1,5 +1,6 @@
 #include "DGKBase.h"
 #include "DGKIcon.h"
+#include "DGKPlatform.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -10,18 +11,25 @@
 std::string window_title = "Dark Game Kit";
 int window_width = 640;
 int window_height = 480;
-Color clearColor = BLACK;
 bool drawSpritesFirst = false;
-
-std::vector<DGKPrint> printRef;
-std::vector<std::function<void()>> frameDrawQueue;
+bool backdropOn = false;
+Color backdropColor = { 0, 0, 128, 255 }; // DarkGDK's camera 0 backdrop (dark blue)
 
 std::map<int, DGKImage> imageRef;
 std::map<int, DGKSprite> spriteRef;
 std::map<int, DGKSound> soundRef;
 std::map<int, DGKMusic> musicRef;
+std::map<int, std::vector<unsigned char>> memblockRef;
+std::vector<DGKChecklistItem> checklist;
 
-static bool frameRendered = false;
+char* DGKReturnString(const std::string& value)
+{
+	static std::string ring[16];
+	static int next = 0;
+	next = (next + 1) % 16;
+	ring[next] = value;
+	return ring[next].data();
+}
 
 // ---------------------------------------------------------------------------
 // startup / shutdown
@@ -42,20 +50,19 @@ static void Shutdown()
 	if (!IsWindowReady())
 		return;
 
-	for (auto& [id, music] : musicRef) UnloadMusicStream(music.music);
-	for (auto& [id, sound] : soundRef) if (sound.alias) UnloadSoundAlias(sound.sound);
-	for (auto& [id, sound] : soundRef) if (!sound.alias) UnloadSound(sound.sound);
+	ShutdownAnimation();
+	ShutdownAudio();
+	Shutdown3D();
+	ShutdownRender();
 	for (auto& [id, image] : imageRef)
 	{
 		UnloadTexture(image.texture);
 		UnloadImage(image.image);
 	}
-	musicRef.clear();
-	soundRef.clear();
 	spriteRef.clear();
 	imageRef.clear();
-	if (textFont.texture.id != 0)
-		UnloadFont(textFont);
+	memblockRef.clear();
+	ShutdownText();
 
 	CloseAudioDevice();
 	CloseWindow();
@@ -66,85 +73,14 @@ void StartGDK()
 	if (IsWindowReady())
 		return;
 
-	printf("DarkGameKit alpha v0.2 (raylib %s)\n", RAYLIB_VERSION);
+	printf("DarkGameKit alpha v0.3 (raylib %s)\n", RAYLIB_VERSION);
 	SetTraceLogLevel(LOG_WARNING); // keep warnings so missing media files show up in the console
 	InitWindow(window_width, window_height, window_title.c_str());
 	InitAudioDevice();
-	SetIcon();
+	if (!PlatformHasOwnIcon())
+		SetIcon();
 	SetTargetFPS(60);
+	SetExitKey(KEY_ESCAPE);
+	ResizeScreen(window_width, window_height);
 	std::atexit(Shutdown);
-}
-
-// ---------------------------------------------------------------------------
-// rendering
-// ---------------------------------------------------------------------------
-static void DrawPrintedLines()
-{
-	for (const DGKPrint& line : printRef)
-		DrawDGKText(line.text, line.pos.x, line.pos.y, line.size, line.color);
-}
-
-static void DrawSprites()
-{
-	std::vector<const DGKSprite*> order;
-	order.reserve(spriteRef.size());
-	for (const auto& [id, sprite] : spriteRef)
-		if (sprite.visible)
-			order.push_back(&sprite);
-
-	std::sort(order.begin(), order.end(), [](const DGKSprite* a, const DGKSprite* b) {
-		if (a->priority != b->priority)
-			return a->priority < b->priority;
-		return a->order < b->order;
-	});
-
-	for (const DGKSprite* sprite : order)
-		DrawSpriteAt(*sprite, sprite->pos);
-}
-
-static void DrawTrialModeWatermark()
-{
-	const char* text = "DARK GAME KIT ALPHA ENGINE";
-	DrawText(text, (window_width - MeasureText(text, 16)) / 2, window_height - 40, 16, { 255, 255, 255, 128 });
-}
-
-void RenderFrame()
-{
-	if (!IsWindowReady())
-		return;
-
-	UpdateAudio();
-
-	BeginDrawing();
-	ClearBackground(clearColor);
-
-	if (drawSpritesFirst)
-		DrawSprites();
-
-	DrawPrintedLines();
-	for (auto& draw : frameDrawQueue)
-		draw();
-
-	if (!drawSpritesFirst)
-		DrawSprites();
-
-	DrawTrialModeWatermark();
-	DrawFPS(10, 10);
-	EndDrawing();
-
-	frameDrawQueue.clear();
-	frameRendered = true;
-}
-
-bool LoopGDK()
-{
-	if (!IsWindowReady())
-		StartGDK();
-
-	// a loop that never calls dbSync still gets a frame every iteration
-	if (!frameRendered)
-		RenderFrame();
-	frameRendered = false;
-
-	return !WindowShouldClose();
 }

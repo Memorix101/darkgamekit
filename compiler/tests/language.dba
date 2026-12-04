@@ -1,0 +1,204 @@
+rem dgkc language test: run with DGKC_ECHO=1, the console output must equal language.expected
+#constant TEN 10
+#constant SUM 1+2
+
+rem operators: DBPro's priorities (/ before *, - before +) and integer arithmetic
+print 2*3/4
+print 10-2-3
+print 7/2
+print 7.0/2
+print SUM*3
+print 2^10
+print 17 mod 5
+print -7/2
+print 1 and 2
+print 3 and 1
+print 1 or 2
+print 5 xor 1
+print 12 && 10
+print 12 || 3
+print 1 << 4
+print 0x10
+print %101
+print 3 > 2
+print "abc" < "abd"
+print "a" = "A"
+print TEN
+
+rem strings and printing
+a$ = "Hello" : b$ = "World"
+print a$ + " " + b$
+print a$; b$, "!"
+print "x";
+print "y"
+print len("abc"); upper$("abc"); left$("hello", 2); str$(5) + "x"
+
+rem numbers
+f# = 1.5 : i = f#
+print i
+f# = -2.7 : i = f#
+print i
+print f#
+print 1.0/3
+print 10.0/0
+x = 5 : x# = 2.5
+print x; " "; x#
+inc x : inc x, 10 : dec x, 2
+print x
+c = 1; d = 2
+print c + d
+
+rem arrays and lists
+dim arr(5)
+for k = 0 to 5 : arr(k) = k * k : next k
+print arr(5)
+print array count(arr())
+dim arr(7)
+print arr(5); " "; array count(arr())
+dim grid(2,3)
+grid(1,2) = 42
+print grid(1,2)
+dim names$(0)
+names$(0) = "zero"
+array insert at bottom names$()
+names$() = "one"
+array insert at bottom names$()
+names$() = "two"
+print array count(names$())
+array index to top names$()
+while array index valid(names$())
+  print names$(); " ";
+  next array index names$()
+endwhile
+print
+array delete element names$(), 1
+print names$(1)
+empty array names$()
+print array count(names$())
+
+rem user types
+type vec
+  x as float
+  y as float
+endtype
+type thing
+  name$
+  pos as vec
+  hp
+endtype
+t as thing
+t.name$ = "orc" : t.pos.x = 1.5 : t.hp = 10
+u as thing
+u = t
+u.name$ = "elf"
+print t.name$; " "; u.name$; " "; u.pos.x; " "; u.hp
+dim things(3) as thing
+things(2).pos.y = 7.25
+print things(2).pos.y
+
+rem functions and scope
+global g = 3
+print fact(10)
+print twice(21)
+greet("Bob")
+print scopetest()
+print readglobal()
+
+rem gosub, data
+gosub sub1
+print "back"
+restore numbers
+read p, q$, r#
+print p; q$; r#
+read p
+print p
+
+rem select
+for k = 1 to 4
+  select k
+    case 1 : print "one" : endcase
+    case 2, 3
+      print "two or three"
+    endcase
+    case default
+      print "other"
+    endcase
+  endselect
+next k
+s$ = "b"
+select s$
+  case "a" : print "A" : endcase
+  case "b" : print "B" : endcase
+endselect
+
+rem loops
+for k = 1 to 3 : next k
+print k
+for k = 10 to 1 step -3 : print k; " "; : next k
+print
+st = 0
+for k = 1 to 3 step st : print "never" : next k
+print "step0"
+for f# = 0.0 to 1.0 step 0.5 : print f#; " "; : next f#
+print
+n = 0
+repeat : inc n : until n >= 3
+print n
+do
+  inc n
+  if n = 6 then exit
+loop
+print n
+
+rem conditions
+z = 0
+if not z then print "notz"
+print not 0
+if z = 1 then print "yes" else print "no"
+if z = 0
+  if n = 6
+    print "nested"
+  else
+    print "wrong"
+  endif
+endif
+
+rem memory and *pointers
+mem = make memory(16)
+*mem = 12345
+print *mem
+mem2 = mem + 4
+*mem2 = 7
+print *mem2
+delete memory mem
+print "done"
+end
+
+sub1:
+print "in sub"
+return
+
+numbers:
+data 9, "NINE", 9.9
+data 1, 2
+
+function fact(n)
+  if n <= 1 then exitfunction 1
+  r = n * fact(n - 1)
+endfunction r
+
+function twice(v)
+  r = v * 2
+endfunction r
+
+function greet(n$)
+  print "Hi "; n$
+endfunction
+
+function scopetest()
+  r = x
+endfunction r
+
+function readglobal()
+  r = g
+endfunction r

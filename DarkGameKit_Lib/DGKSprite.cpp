@@ -9,6 +9,8 @@
 #include <utility>
 
 static unsigned int nextSpriteOrder = 0;
+int spriteFilterMode = 0;
+static int spriteResizeMode = 0;
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -125,6 +127,13 @@ void DrawSpriteAt(const DGKSprite& sprite, Vector2 pos)
 		world[i] = { pos.x + x * c - y * s, pos.y + x * s + y * c };
 	}
 
+	// a sprite without transparency covers what is behind it, transparent pixels included
+	if (!sprite.transparent)
+	{
+		rlDrawRenderBatchActive();
+		rlDisableColorBlend();
+	}
+
 	rlSetTexture(image->texture.id);
 	rlBegin(RL_QUADS);
 	rlColor4ub(sprite.tint.r, sprite.tint.g, sprite.tint.b, sprite.tint.a);
@@ -137,6 +146,12 @@ void DrawSpriteAt(const DGKSprite& sprite, Vector2 pos)
 	}
 	rlEnd();
 	rlSetTexture(0);
+
+	if (!sprite.transparent)
+	{
+		rlDrawRenderBatchActive();
+		rlEnableColorBlend();
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -168,8 +183,10 @@ void dbSprite(int iSprite, int iX, int iY, int iImage)
 
 void dbSetSprite(int iSprite, int iBackSave, int iTransparency)
 {
-	// sprites are redrawn every frame and always use the image's transparency
-	(void)iSprite; (void)iBackSave; (void)iTransparency;
+	// sprites are redrawn every frame, so there is no background to save
+	(void)iBackSave;
+	if (DGKSprite* sprite = FindSprite(iSprite))
+		sprite->transparent = iTransparency != 0;
 }
 
 void dbDeleteSprite(int iSprite)
@@ -236,7 +253,17 @@ void dbOffsetSprite(int iSprite, int iX, int iY)
 
 void dbScaleSprite(int iSprite, float fScale)
 {
-	dbStretchSprite(iSprite, (int)fScale, (int)fScale);
+	if (DGKSprite* sprite = FindSprite(iSprite))
+	{
+		Vector2 frame = SpriteFrameSize(*sprite);
+		sprite->size = { frame.x * fScale / 100.0f, frame.y * fScale / 100.0f };
+		sprite->sized = true;
+	}
+}
+
+void dbScaleSprite(int iSprite, int iScale)
+{
+	dbScaleSprite(iSprite, (float)iScale);
 }
 
 void dbSizeSprite(int iSprite, int iX, int iY)
@@ -279,14 +306,38 @@ void dbMirrorSprite(int iSprite)
 // Draws the sprite once at the given position without moving it
 void dbPasteSprite(int iSprite, int iX, int iY)
 {
-	if (FindSprite(iSprite) == nullptr)
+	const DGKSprite* sprite = FindSprite(iSprite);
+	if (sprite == nullptr)
 		return;
-
-	frameDrawQueue.push_back([iSprite, iX, iY]() {
-		if (const DGKSprite* sprite = FindSprite(iSprite))
-			DrawSpriteAt(*sprite, { (float)iX, (float)iY });
-	});
+	BeginDraw();
+	DrawSpriteAt(*sprite, { (float)iX, (float)iY });
 }
+
+// Pastes the part of an image between (0, 0) and (fU, fV) in texture coordinates
+void dbPasteImage(int iImage, int iX, int iY, float fU, float fV)
+{
+	dbPasteImageEx(iImage, iX, iY, fU, fV, 1);
+}
+
+void dbPasteImageEx(int iImage, int iX, int iY, float fU, float fV, int iTransparent)
+{
+	DGKImage* image = FindImage(iImage);
+	if (image == nullptr)
+		return;
+	DGKSprite sprite;
+	sprite.image_id = iImage;
+	sprite.transparent = iTransparent != 0;
+	sprite.customUV = true;
+	const float u[4] = { 0, fU, 0, fU }, v[4] = { 0, 0, fV, fV };
+	for (int i = 0; i < 4; i++) { sprite.u[i] = u[i]; sprite.v[i] = v[i]; }
+	sprite.sized = true;
+	sprite.size = { image->texture.width * fU, image->texture.height * fV };
+	BeginDraw();
+	DrawSpriteAt(sprite, { (float)iX, (float)iY });
+}
+
+void dbSaveSpriteBack(void) {}
+void dbRestoreSpriteBack(void) {}
 
 void dbCreateAnimatedSprite(int iSprite, const char* szFilename, int iAcross, int iDown, int iImage)
 {
@@ -338,6 +389,27 @@ void dbSetSpritePriority(int iSprite, int iPriority)
 {
 	if (DGKSprite* sprite = FindSprite(iSprite))
 		sprite->priority = iPriority;
+}
+
+// Global sprite settings
+void dbSetSpriteResize(int iMode)
+{
+	spriteResizeMode = iMode; // sprites already keep their screen coordinates when the window is resized
+}
+
+void dbSetSpriteResize(int iMode, float fGlobalOffsetX, float fGlobalScaleX)
+{
+	(void)fGlobalOffsetX; (void)fGlobalScaleX;
+	dbSetSpriteResize(iMode);
+}
+
+// 0 point sampling (sharp pixels), 1 linear filtering (smooth when scaled or rotated)
+void dbSetSpriteFilterMode(int iMode)
+{
+	spriteFilterMode = iMode ? 1 : 0;
+	EndDraw();
+	for (auto& [id, image] : imageRef)
+		SetTextureFilter(image.texture, spriteFilterMode ? TEXTURE_FILTER_BILINEAR : TEXTURE_FILTER_POINT);
 }
 
 void dbSetSpriteImage(int iSprite, int iImage)
@@ -521,6 +593,12 @@ int dbSpriteBlue(int iSprite)
 {
 	const DGKSprite* sprite = FindSprite(iSprite);
 	return sprite ? sprite->tint.b : 0;
+}
+
+int dbSpritePriority(int iSprite)
+{
+	const DGKSprite* sprite = FindSprite(iSprite);
+	return sprite ? sprite->priority : 0;
 }
 
 int dbSpriteVisible(int iSprite)

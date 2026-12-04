@@ -31,8 +31,8 @@ void DarkGDK ( void )
 
 	// Load images
 	dbSetImageColorKey		( 255 , 0 , 255 );
-	dbCreateAnimatedSprite	( 1 , "animspr.png" , 4 , 4 , 16 );
-	dbLoadImage				( "ship.png" , 2 );
+	dbCreateAnimatedSprite	( 1 , "animspr.bmp" , 4 , 4 , 16 );
+	dbLoadImage				( "ship.bmp" , 2 );
 	dbLoadImage				( "backdrop.jpg" , 3 );
 
 	// Setup backdrop sprite

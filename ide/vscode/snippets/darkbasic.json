@@ -1,0 +1,102 @@
+{
+    "Program": {
+        "prefix": "program",
+        "description": "A program with a main loop",
+        "body": [
+            "rem ${1:My program}",
+            "sync on",
+            "sync rate 60",
+            "",
+            "do",
+            "\t$0",
+            "\tsync",
+            "loop"
+        ]
+    },
+    "Function": {
+        "prefix": "function",
+        "body": [
+            "function ${1:name}(${2})",
+            "\t$0",
+            "endfunction ${3}"
+        ]
+    },
+    "For": {
+        "prefix": "for",
+        "body": [
+            "for ${1:i} = ${2:1} to ${3:10}",
+            "\t$0",
+            "next ${1:i}"
+        ]
+    },
+    "If": {
+        "prefix": "if",
+        "body": [
+            "if ${1:condition}",
+            "\t$0",
+            "endif"
+        ]
+    },
+    "If Else": {
+        "prefix": "ifelse",
+        "body": [
+            "if ${1:condition}",
+            "\t$2",
+            "else",
+            "\t$0",
+            "endif"
+        ]
+    },
+    "While": {
+        "prefix": "while",
+        "body": [
+            "while ${1:condition}",
+            "\t$0",
+            "endwhile"
+        ]
+    },
+    "Repeat": {
+        "prefix": "repeat",
+        "body": [
+            "repeat",
+            "\t$0",
+            "until ${1:condition}"
+        ]
+    },
+    "Do Loop": {
+        "prefix": "do",
+        "body": [
+            "do",
+            "\t$0",
+            "loop"
+        ]
+    },
+    "Select": {
+        "prefix": "select",
+        "body": [
+            "select ${1:value}",
+            "\tcase ${2:1}",
+            "\t\t$0",
+            "\tendcase",
+            "\tcase default",
+            "\tendcase",
+            "endselect"
+        ]
+    },
+    "Type": {
+        "prefix": "type",
+        "body": [
+            "type ${1:name}",
+            "\t${2:field} as ${3:integer}",
+            "endtype"
+        ]
+    },
+    "Remstart": {
+        "prefix": "remstart",
+        "body": [
+            "remstart",
+            "$0",
+            "remend"
+        ]
+    }
+}

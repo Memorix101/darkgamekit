@@ -2,7 +2,7 @@
 // Dark GDK - The Game Creators - www.thegamecreators.com
 
 // whenever using Dark GDK you must ensure you include the header file
-#include "DarkGDK.h"
+#include <DarkGameKit.h>
 
 // the main entry point for the application is this function
 void DarkGDK ( void )
@@ -33,3 +33,9 @@ void DarkGDK ( void )
 	return;
 }
 
+int main(void)
+{
+	StartGDK();
+	DarkGDK();
+	return 0;
+}

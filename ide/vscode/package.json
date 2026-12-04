@@ -1,0 +1,333 @@
+{
+    "name": "darkbasic",
+    "displayName": "DarkBASIC Professional (DarkGameKit)",
+    "description": "DarkBASIC Professional for DarkGameKit: highlighting, help, completion, and F5 to compile and run with dgkc.",
+    "version": "0.1.0",
+    "publisher": "darkgamekit",
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "Programming Languages",
+        "Snippets",
+        "Other"
+    ],
+    "keywords": [
+        "DarkBASIC",
+        "DBPro",
+        "DarkGDK",
+        "DarkGameKit",
+        "BASIC"
+    ],
+    "main": "./src/extension.js",
+    "contributes": {
+        "languages": [
+            {
+                "id": "darkbasic",
+                "aliases": [
+                    "DarkBASIC Professional",
+                    "DarkBASIC",
+                    "dbpro"
+                ],
+                "extensions": [
+                    ".dba"
+                ],
+                "configuration": "./language-configuration.json"
+            },
+            {
+                "id": "darkbasic-project",
+                "aliases": [
+                    "DarkBASIC Project"
+                ],
+                "extensions": [
+                    ".dbpro"
+                ],
+                "configuration": "./project-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "darkbasic",
+                "scopeName": "source.darkbasic",
+                "path": "./syntaxes/darkbasic.tmLanguage.json"
+            },
+            {
+                "language": "darkbasic-project",
+                "scopeName": "source.darkbasic-project",
+                "path": "./syntaxes/dbpro.tmLanguage.json"
+            }
+        ],
+        "snippets": [
+            {
+                "language": "darkbasic",
+                "path": "./snippets/darkbasic.json"
+            }
+        ],
+        "commands": [
+            {
+                "command": "darkbasic.debug",
+                "title": "Debug Program",
+                "category": "DarkBASIC",
+                "icon": "$(debug-alt)"
+            },
+            {
+                "command": "darkbasic.run",
+                "title": "Run Program",
+                "category": "DarkBASIC",
+                "icon": "$(play)"
+            },
+            {
+                "command": "darkbasic.build",
+                "title": "Compile",
+                "category": "DarkBASIC",
+                "icon": "$(tools)"
+            },
+            {
+                "command": "darkbasic.export",
+                "title": "Export Program (Build Final)",
+                "category": "DarkBASIC",
+                "icon": "$(package)"
+            },
+            {
+                "command": "darkbasic.projectSettings",
+                "title": "Project Settings",
+                "category": "DarkBASIC",
+                "icon": "$(settings-gear)"
+            },
+            {
+                "command": "darkbasic.check",
+                "title": "Check Program",
+                "category": "DarkBASIC"
+            },
+            {
+                "command": "darkbasic.help",
+                "title": "Help for Command",
+                "category": "DarkBASIC",
+                "icon": "$(question)"
+            },
+            {
+                "command": "darkbasic.helpIndex",
+                "title": "Open Help",
+                "category": "DarkBASIC"
+            }
+        ],
+        "menus": {
+            "editor/title": [
+                {
+                    "command": "darkbasic.run",
+                    "when": "resourceLangId == darkbasic || resourceLangId == darkbasic-project",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "darkbasic.debug",
+                    "when": "resourceLangId == darkbasic || resourceLangId == darkbasic-project",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "darkbasic.projectSettings",
+                    "when": "resourceLangId == darkbasic || (resourceLangId == darkbasic-project && activeCustomEditorId != darkbasic.projectSettings)",
+                    "group": "navigation@3"
+                }
+            ],
+            "editor/context": [
+                {
+                    "command": "darkbasic.help",
+                    "when": "editorLangId == darkbasic",
+                    "group": "navigation@9"
+                }
+            ],
+            "commandPalette": [
+                {
+                    "command": "darkbasic.debug",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project || activeCustomEditorId == darkbasic.projectSettings"
+                },
+                {
+                    "command": "darkbasic.run",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project || activeCustomEditorId == darkbasic.projectSettings"
+                },
+                {
+                    "command": "darkbasic.build",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project || activeCustomEditorId == darkbasic.projectSettings"
+                },
+                {
+                    "command": "darkbasic.check",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project"
+                },
+                {
+                    "command": "darkbasic.export",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project || activeCustomEditorId == darkbasic.projectSettings"
+                },
+                {
+                    "command": "darkbasic.projectSettings",
+                    "when": "editorLangId == darkbasic || editorLangId == darkbasic-project || activeCustomEditorId == darkbasic.projectSettings"
+                }
+            ]
+        },
+        "keybindings": [
+            {
+                "command": "darkbasic.help",
+                "key": "shift+f1",
+                "when": "editorLangId == darkbasic"
+            }
+        ],
+        "taskDefinitions": [
+            {
+                "type": "darkbasic",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "description": "The program (.dba) or project (.dbpro)."
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "build",
+                            "run",
+                            "export"
+                        ],
+                        "description": "Build, build and run, or export (a release with its media in exportDirectory)."
+                    },
+                    "exportDirectory": {
+                        "type": "string",
+                        "description": "Where an export puts the program."
+                    }
+                }
+            }
+        ],
+        "configuration": {
+            "title": "DarkBASIC",
+            "properties": {
+                "darkbasic.darkGameKit": {
+                    "type": "string",
+                    "default": "",
+                    "markdownDescription": "The DarkGameKit checkout (with `DarkGameKit_Lib`, `compiler` and the help in `docs/DBPro`). Empty: `DGK_ROOT`, or a checkout above the workspace or the extension."
+                },
+                "darkbasic.dgkc": {
+                    "type": "string",
+                    "default": "",
+                    "markdownDescription": "The dgkc compiler (an executable, or `dgkc.dll` to run with `dotnet`). Empty: the newest build in the checkout's `compiler/DarkBasicCompiler/bin`, else `dgkc` on the PATH."
+                },
+                "darkbasic.buildDirectory": {
+                    "type": "string",
+                    "default": "",
+                    "markdownDescription": "Where dgkc keeps the CMake project of the programs (`--build-dir`). Empty: dgkc's default in the local application data."
+                },
+                "darkbasic.debugBuild": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Build the debug configuration instead of release."
+                },
+                "darkbasic.checkOnSave": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Check the program with dgkc when a file is opened or saved, and show its errors and warnings."
+                },
+                "darkbasic.checkWhileTyping": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Check the program with dgkc while it is edited (after a short pause), including unsaved changes."
+                }
+            }
+        },
+        "problemMatchers": [
+            {
+                "name": "dgkc",
+                "owner": "darkbasic",
+                "source": "dgkc",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^(.*)\\((\\d+),(\\d+)\\): (error|warning): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "severity": 4,
+                    "message": 5
+                }
+            }
+        ],
+        "breakpoints": [
+            {
+                "language": "darkbasic"
+            }
+        ],
+        "debuggers": [
+            {
+                "type": "darkbasic",
+                "label": "DarkBASIC",
+                "languages": [
+                    "darkbasic",
+                    "darkbasic-project"
+                ],
+                "configurationAttributes": {
+                    "launch": {
+                        "required": [
+                            "program"
+                        ],
+                        "properties": {
+                            "program": {
+                                "type": "string",
+                                "description": "The program (.dba) or project (.dbpro) to compile and run.",
+                                "default": "${file}"
+                            },
+                            "stopOnEntry": {
+                                "type": "boolean",
+                                "description": "Stop at the first statement.",
+                                "default": false
+                            }
+                        }
+                    }
+                },
+                "initialConfigurations": [
+                    {
+                        "type": "darkbasic",
+                        "request": "launch",
+                        "name": "DarkBASIC: Run Program",
+                        "program": "${file}"
+                    }
+                ],
+                "configurationSnippets": [
+                    {
+                        "label": "DarkBASIC: Run Program",
+                        "description": "Compile a DarkBASIC program with dgkc and run it in the debugger.",
+                        "body": {
+                            "type": "darkbasic",
+                            "request": "launch",
+                            "name": "DarkBASIC: Run Program",
+                            "program": "^\"\\${file}\""
+                        }
+                    }
+                ]
+            }
+        ],
+        "customEditors": [
+            {
+                "viewType": "darkbasic.projectSettings",
+                "displayName": "DarkBASIC Project Settings",
+                "selector": [
+                    {
+                        "filenamePattern": "*.dbpro"
+                    }
+                ],
+                "priority": "default"
+            }
+        ]
+    },
+    "scripts": {
+        "generate": "node scripts/generate.js",
+        "test": "node --test test/*.test.js",
+        "test:vscode": "node test/vscode/run.js",
+        "package": "npx --yes @vscode/vsce package --allow-missing-repository --skip-license"
+    },
+    "devDependencies": {
+        "@vscode/test-electron": "^2.4.1",
+        "vscode-oniguruma": "^2.0.1",
+        "vscode-textmate": "^9.1.0"
+    },
+    "activationEvents": [
+        "onDebugResolve:darkbasic",
+        "onDebugDynamicConfigurations:darkbasic"
+    ]
+}

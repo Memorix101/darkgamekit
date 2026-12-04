@@ -1,0 +1,20 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "DarkBASIC Project",
+    "scopeName": "source.darkbasic-project",
+    "comment": "DBPro project files (.dbpro): key=value lines, ; comments.",
+    "patterns": [
+        {
+            "name": "comment.line.semicolon.darkbasic-project",
+            "match": "^\\s*;.*$"
+        },
+        {
+            "match": "^\\s*([^=;]+?)\\s*(=)\\s*(.*)$",
+            "captures": {
+                "1": { "name": "variable.other.key.darkbasic-project" },
+                "2": { "name": "keyword.operator.assignment.darkbasic-project" },
+                "3": { "name": "string.unquoted.value.darkbasic-project" }
+            }
+        }
+    ]
+}

@@ -1,11 +1,22 @@
 #include "DGKCore.h"
+#include "DGK3D.h"
+#include "DGKBitmap.h"
+#include "DGKText.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
+#include <random>
 
 static Vector2 printCursor = { 0, 0 };
-static const size_t maxPrintLines = 2000;
+static std::mt19937 randomEngine(12345);
+
+void ResetPrintCursor()
+{
+	printCursor = { 0, 0 };
+}
 
 // ---------------------------------------------------------------------------
 // screen refresh
@@ -20,114 +31,129 @@ void dbSync(void)
 	RenderFrame();
 }
 
+void dbSync(int iProcessMessages)
+{
+	(void)iProcessMessages;
+	RenderFrame();
+}
+
 void dbSyncRate(int rate)
 {
 	SetTargetFPS(rate); // 0 means unlimited, as in DarkGDK
 }
 
-void dbFastSync(void)
-{
-	RenderFrame();
-}
+void dbSyncSleep(int iProcessorFriendly) { (void)iProcessorFriendly; } // raylib already waits between frames
+void dbSyncMask(unsigned int dwCameraMask) { syncCameraMask = dwCameraMask; }
 
-void dbFastsync(void)
-{
-	dbFastSync();
-}
-
-void dbCLS(void)
-{
-	printRef.clear();
-	frameDrawQueue.clear();
-	printCursor = { 0, 0 };
-}
-
-void dbCLS(unsigned int dwColor)
-{
-	clearColor = DGKColor(dwColor);
-	dbCLS();
-}
+void dbFastSync(void) { RenderFrame(); }
+void dbFastSync(int iNoDisplayUpdate) { (void)iNoDisplayUpdate; RenderFrame(); }
+void dbFastsync(void) { RenderFrame(); }
 
 // Everything is drawn to the back buffer and presented by dbSync.
 void dbDrawToBack(void) {}
 void dbDrawToFront(void) {}
+void dbDrawToCamera(void) {}
+void dbDrawToScreen(void) {}
 
-void dbDrawSpritesFirst(void)
-{
-	drawSpritesFirst = true;
-}
+void dbDrawSpritesFirst(void) { drawSpritesFirst = true; }
+void dbDrawSpritesLast(void) { drawSpritesFirst = false; }
 
-void dbDrawSpritesLast(void)
-{
-	drawSpritesFirst = false;
-}
+void dbAlwaysActiveOn(void) { SetWindowState(FLAG_WINDOW_ALWAYS_RUN); }
+void dbAlwaysActiveOff(void) { ClearWindowState(FLAG_WINDOW_ALWAYS_RUN); }
 
 // ---------------------------------------------------------------------------
-// print / colour
+// print
 // ---------------------------------------------------------------------------
 void dbSetCursor(int x, int y)
 {
 	printCursor = { (float)x, (float)y };
 }
 
-void dbPrint(const std::string& text)
+// Moves the content of the current bitmap up by `pixels` rows
+static void ScrollCurrentBitmap(int pixels)
 {
-	const float lineHeight = (float)fontSize;
+	Image content = ReadBitmap(currentBitmap);
+	Image scrolled = GenImageColor(content.width, content.height, currentBitmap == 0 ? BLANK : BLACK);
+	// copy pixels directly: ImageDrawImage would blend the transparent parts of the screen layer
+	const size_t rowBytes = (size_t)content.width * 4;
+	for (int y = pixels; y < content.height; y++)
+		memcpy((unsigned char*)scrolled.data + (size_t)(y - pixels) * rowBytes, (unsigned char*)content.data + (size_t)y * rowBytes, rowBytes);
+	WriteBitmap(currentBitmap, scrolled);
+	UnloadImage(scrolled);
+	UnloadImage(content);
+}
 
-	// scroll everything up when the next line would leave the screen
-	float overflow = printCursor.y + lineHeight - (float)window_height;
+static void PrintText(const std::string& text, bool newLine)
+{
+	const float lineHeight = (float)dbTextHeight(text);
+	const float bottom = (float)dbBitmapHeight(currentBitmap);
+
+	float overflow = printCursor.y + lineHeight - bottom;
 	if (overflow > 0)
 	{
-		for (DGKPrint& line : printRef)
-			line.pos.y -= overflow;
-		printCursor.y -= overflow;
-
-		printRef.erase(std::remove_if(printRef.begin(), printRef.end(),
-			[lineHeight](const DGKPrint& line) { return line.pos.y + lineHeight < 0; }),
-			printRef.end());
+		ScrollCurrentBitmap((int)ceilf(overflow));
+		printCursor.y -= ceilf(overflow);
 	}
 
-	printRef.push_back({ text, printCursor, fontSize, inkColor });
-	if (printRef.size() > maxPrintLines)
-		printRef.erase(printRef.begin());
+	DrawDGKText(text, printCursor.x, printCursor.y);
 
-	printCursor.y += lineHeight;
+	if (newLine)
+		printCursor = { 0, printCursor.y + lineHeight };
+	else
+		printCursor.x += (float)MeasureDGKText(text);
 }
 
-void dbPrint(int value)
+void dbPrint(const std::string& text) { PrintText(text, true); }
+void dbPrint(const char* text) { PrintText(text ? text : "", true); }
+void dbPrint(int value) { PrintText(std::to_string(value), true); }
+void dbPrint(long long value) { PrintText(std::to_string(value), true); }
+void dbPrint(float value) { PrintText(dbStr(value), true); }
+void dbPrint(double value) { PrintText(dbStr(value), true); }
+void dbPrint(void) { PrintText("", true); }
+
+void dbPrintC(const std::string& text) { PrintText(text, false); }
+void dbPrintC(const char* text) { PrintText(text ? text : "", false); }
+void dbPrintC(int value) { PrintText(std::to_string(value), false); }
+void dbPrintC(long long value) { PrintText(std::to_string(value), false); }
+void dbPrintC(float value) { PrintText(dbStr(value), false); }
+void dbPrintC(double value) { PrintText(dbStr(value), false); }
+
+// ---------------------------------------------------------------------------
+// input
+// ---------------------------------------------------------------------------
+char* dbInput(const char* szPrompt)
 {
-	dbPrint(std::to_string(value));
+	std::string prompt = szPrompt ? szPrompt : "";
+	std::string typed;
+	const Vector2 at = printCursor;
+
+	// the line being edited is drawn over the screen until Return is pressed
+	frameOverlay = [&]() {
+		std::string line = prompt + typed + ((int)(GetTime() * 2) % 2 ? "_" : "");
+		DrawDGKTextRaw(line, at.x, at.y);
+	};
+
+	while (IsWindowReady() && !WindowShouldClose())
+	{
+		RenderFrame();
+		for (int c : FrameChars())
+			if (c >= 32 && c < 256)
+				typed += (char)c;
+		if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !typed.empty())
+			typed.pop_back();
+		if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER))
+			break;
+	}
+
+	frameOverlay = nullptr;
+	dbPrint(prompt + typed);
+	return DGKReturnString(typed);
 }
 
-void dbPrint(float value)
-{
-	dbPrint(std::to_string(value));
-}
-
-void dbPrint(void)
-{
-	dbPrint(std::string());
-}
-
-void dbInput(const std::string& text, int variable)
-{
-	DGK_NOT_IMPLEMENTED();
-}
-
-unsigned int dbRGB(int iRed, int iGreen, int iBlue)
-{
-	return 0xFF000000u | ((iRed & 0xFF) << 16) | ((iGreen & 0xFF) << 8) | (iBlue & 0xFF);
-}
-
-int dbRGBR(unsigned int dwColor) { return (dwColor >> 16) & 0xFF; }
-int dbRGBG(unsigned int dwColor) { return (dwColor >> 8) & 0xFF; }
-int dbRGBB(unsigned int dwColor) { return dwColor & 0xFF; }
-
-void dbInk(unsigned int dwForeground, unsigned int dwBackground)
-{
-	inkColor = DGKColor(dwForeground);
-	(void)dwBackground; // text is always drawn transparent
-}
+void dbInput(const char* szPrompt, std::string& value) { value = dbInput(szPrompt); }
+void dbInput(const char* szPrompt, int& value) { value = atoi(dbInput(szPrompt)); }
+void dbInput(const char* szPrompt, float& value) { value = (float)atof(dbInput(szPrompt)); }
+void dbInput(const char* szPrompt, double& value) { value = atof(dbInput(szPrompt)); }
 
 // ---------------------------------------------------------------------------
 // timing
@@ -143,41 +169,47 @@ void dbSleep(int ms)
 	dbWait(ms);
 }
 
-void dbWaitKey(void)
+// Keeps presenting frames so the window stays responsive while waiting
+template <typename Done>
+static void WaitFor(Done done)
 {
+	RenderFrame();
 	while (IsWindowReady() && !WindowShouldClose())
 	{
-		PollInputEvents();
-		if (GetKeyPressed() != 0)
+		RenderFrame();
+		if (done())
 			return;
-		WaitTime(0.01);
 	}
+}
+
+void dbWaitKey(void)
+{
+	WaitFor([] { return !FrameKeys().empty(); });
 }
 
 void dbWaitMouse(void)
 {
-	while (IsWindowReady() && !WindowShouldClose())
-	{
-		PollInputEvents();
-		if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE))
-			return;
-		WaitTime(0.01);
-	}
+	WaitFor([] {
+		return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE);
+	});
 }
 
-void dbSuspendForKey(void)
-{
-	dbWaitKey();
-}
-
-void dbSuspendForMouse(void)
-{
-	dbWaitMouse();
-}
+void dbSuspendForKey(void) { dbWaitKey(); }
+void dbSuspendForMouse(void) { dbWaitMouse(); }
 
 int dbTimer(void)
 {
 	return (int)(GetTime() * 1000.0);
+}
+
+long long dbPerfTimer(void)
+{
+	return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+long long dbPerfFreq(void)
+{
+	return 1000000000LL;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,14 +217,14 @@ int dbTimer(void)
 // ---------------------------------------------------------------------------
 void dbRandomize(int seed)
 {
-	srand((unsigned int)seed);
+	randomEngine.seed((unsigned int)seed);
 }
 
 int dbRND(int range)
 {
 	if (range <= 0)
 		return 0;
-	return rand() % (range + 1);
+	return std::uniform_int_distribution<int>(0, range)(randomEngine);
 }
 
 float dbCOS(float value) { return cosf(value * DEG2RAD); }
@@ -209,6 +241,8 @@ float dbSQRT(float value) { return sqrtf(value); }
 float dbABS(float value) { return fabsf(value); }
 int dbINT(float value) { return (int)value; }
 float dbEXP(float value) { return expf(value); }
+float dbCeil(float value) { return ceilf(value); }
+float dbFloor(float value) { return floorf(value); }
 
 float dbWrapValue(float angle)
 {
@@ -241,35 +275,114 @@ float dbNewXValue(float x, float angle, float step) { return x + dbSIN(angle) * 
 float dbNewYValue(float y, float angle, float step) { return y - dbSIN(angle) * step; }
 float dbNewZValue(float z, float angle, float step) { return z + dbCOS(angle) * step; }
 
+float dbLerp(float a, float b, float t) { return a + (b - a) * t; }
+float dbSign(float value) { return value > 0.0f ? 1.0f : (value < 0.0f ? -1.0f : 0.0f); }
+float dbCopySign(float value, float sign) { return copysignf(value, sign); }
+int dbFloatToIntFast(float value) { return (int)value; }
+unsigned int dbFloatToDWORDFast(float value) { return (unsigned int)value; }
+float dbSqrtFast(float value) { return sqrtf(value); }
+float dbInvSqrtFast(float value) { return value > 0.0f ? 1.0f / sqrtf(value) : 0.0f; }
+
+int dbNextPowerOfTwo(int value)
+{
+	int power = 1;
+	while (power < value && power < (1 << 30))
+		power <<= 1;
+	return power;
+}
+
+float dbClamp(float value, float low, float high) { return std::min(std::max(value, low), high); }
+float dbClampSNorm(float value) { return dbClamp(value, -1.0f, 1.0f); }
+float dbClampUNorm(float value) { return dbClamp(value, 0.0f, 1.0f); }
+float dbMin(float a, float b) { return std::min(a, b); }
+float dbMax(float a, float b) { return std::max(a, b); }
+
+// ---------------------------------------------------------------------------
+// raw memory
+// ---------------------------------------------------------------------------
+uintptr_t dbMakeMemory(int iSize)
+{
+	return iSize > 0 ? (uintptr_t)calloc((size_t)iSize, 1) : 0;
+}
+
+void dbDeleteMemory(uintptr_t pMemory)
+{
+	free((void*)pMemory);
+}
+
+void dbFillMemory(uintptr_t pMemory, int iByte, int iSize)
+{
+	if (pMemory && iSize > 0)
+		memset((void*)pMemory, iByte, (size_t)iSize);
+}
+
+void dbCopyMemory(uintptr_t pDestination, uintptr_t pSource, int iSize)
+{
+	if (pDestination && pSource && iSize > 0)
+		memmove((void*)pDestination, (const void*)pSource, (size_t)iSize);
+}
+
+uintptr_t dbManageMemory(uintptr_t pMemory, unsigned int dwSize)
+{
+	(void)dwSize;
+	return pMemory;
+}
+
+int dbTestMemory(int iSize) { return iSize >= 0 ? 1 : 0; }
+void dbMemorySnapshot(int iMode) { (void)iMode; }
+
 // ---------------------------------------------------------------------------
 // system strings
 // ---------------------------------------------------------------------------
-char* dbInKey$(void)
+std::string PlatformCommandLine();
+
+char* dbCL(void)
 {
-	static char key[2] = { 0, 0 };
-	int c = GetCharPressed();
-	key[0] = (c > 0 && c < 128) ? (char)c : 0;
-	return key;
+	return DGKReturnString(PlatformCommandLine());
 }
 
-char* dbCL$(void)
+char* dbGetDate(void)
 {
-	static char empty[1] = { 0 };
-	return empty;
-}
-
-char* dbGetDate$(void)
-{
-	static char date[16];
+	char date[16];
 	time_t now = time(nullptr);
 	strftime(date, sizeof(date), "%m/%d/%y", localtime(&now));
-	return date;
+	return DGKReturnString(date);
 }
 
-char* dbGetTime$(void)
+char* dbGetTime(void)
 {
-	static char clock[16];
+	char clock[16];
 	time_t now = time(nullptr);
 	strftime(clock, sizeof(clock), "%H:%M:%S", localtime(&now));
-	return clock;
+	return DGKReturnString(clock);
+}
+
+char* dbGetDXVersion(void)
+{
+	return DGKReturnString(std::string("raylib ") + RAYLIB_VERSION);
+}
+
+// ---------------------------------------------------------------------------
+// debugging
+// ---------------------------------------------------------------------------
+void dbBreak(void)
+{
+	std::cerr << "DarkGameKit: break\n";
+}
+
+void dbBreak(const std::string& text)
+{
+	std::cerr << "DarkGameKit: break: " << text << "\n";
+}
+
+void dbFreeString(void) {}
+
+void dbEncryptFile(const char* szFilename)
+{
+	DGK_NOT_IMPLEMENTED();
+}
+
+void dbEncryptAllFiles(const char* szFilename)
+{
+	DGK_NOT_IMPLEMENTED();
 }

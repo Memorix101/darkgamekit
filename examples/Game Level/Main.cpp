@@ -2,7 +2,7 @@
 // Dark GDK - The Game Creators - www.thegamecreators.com
 
 // whenever using Dark GDK you must ensure you include the header file
-#include "DarkGDK.h"
+#include <DarkGameKit.h>
 
 // the main entry point for the application is this function
 void DarkGDK ( void )
@@ -13,7 +13,7 @@ void DarkGDK ( void )
 
 	// switch to the media directory, load our world
 	// and turn lighting off
-	SetCurrentDirectory ( "media" );
+	dbSetDir ( "media" );
 	dbLoadObject		( "universe.dbo", 1 );
 	dbSetObjectLight	( 1, 0 );
 
@@ -50,4 +50,11 @@ void DarkGDK ( void )
 
 	// return back to windows
 	return;
+}
+
+int main(void)
+{
+	StartGDK();
+	DarkGDK();
+	return 0;
 }

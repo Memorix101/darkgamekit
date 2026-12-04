@@ -1,0 +1,155 @@
+/* The project settings form (media/project-form.js), in the colours of the VS Code theme. */
+body {
+    font-family: var(--vscode-font-family);
+    font-size: var(--vscode-font-size);
+    color: var(--vscode-foreground);
+    background: var(--vscode-editor-background);
+    padding: 0 20px 40px;
+    max-width: 820px;
+}
+
+header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+h1 {
+    font-size: 1.6em;
+    font-weight: 600;
+}
+
+h2 {
+    font-size: 1.15em;
+    font-weight: 600;
+    margin: 28px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, #8884));
+}
+
+h3 {
+    font-size: 1em;
+    font-weight: 600;
+    margin: 12px 0 6px;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 10px 0;
+}
+
+.row > label {
+    flex: 0 0 170px;
+}
+
+.row > input[type="text"] {
+    flex: 1 1 260px;
+}
+
+.row > .hint {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding-left: 178px;
+}
+
+.hint {
+    color: var(--vscode-descriptionForeground);
+}
+
+input, select {
+    font: inherit;
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, transparent);
+    padding: 3px 6px;
+    border-radius: 2px;
+}
+
+input[type="number"] {
+    width: 80px;
+}
+
+input:focus, select:focus, button:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+input[type="radio"] {
+    accent-color: var(--vscode-focusBorder);
+}
+
+button {
+    font: inherit;
+    color: var(--vscode-button-secondaryForeground, var(--vscode-button-foreground));
+    background: var(--vscode-button-secondaryBackground, var(--vscode-button-background));
+    border: none;
+    padding: 4px 12px;
+    border-radius: 2px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--vscode-button-secondaryHoverBackground, var(--vscode-button-hoverBackground));
+}
+
+button.link {
+    background: none;
+    color: var(--vscode-textLink-foreground);
+    padding: 0;
+}
+
+button.link:hover {
+    text-decoration: underline;
+    background: none;
+}
+
+.times {
+    color: var(--vscode-descriptionForeground);
+}
+
+.modes {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 14px;
+}
+
+.mode {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.list li {
+    display: flex;
+    gap: 8px;
+    margin: 4px 0;
+}
+
+.list li input {
+    flex: 1;
+}
+
+.list li.empty {
+    color: var(--vscode-descriptionForeground);
+}
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.buttons input {
+    flex: 1 1 200px;
+}
