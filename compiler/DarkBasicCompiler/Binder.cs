@@ -756,7 +756,16 @@ sealed class Binder
                 break;
             case FieldExpr fe:
             {
-                BindExpr(fe.Target);
+                // DBPro (DoValueComplexVariable): in a function, name.field without a local or GLOBAL
+                // variable of that name is the main program's variable, although it is not GLOBAL
+                if (fe.Target is NameExpr owner && scope.Function != null && LookupVariable(owner.Name) == null
+                    && MainScope.Locals.TryGetValue(owner.Name, out var mainVariable) && mainVariable.Type.IsUdt)
+                {
+                    owner.Variable = mainVariable;
+                    owner.Type = mainVariable.Type;
+                }
+                else
+                    BindExpr(fe.Target);
                 if (!fe.Target.Type.IsUdt || !Types.TryGetValue(fe.Target.Type.UdtName!, out var type))
                     throw new CompileError(fe.At, $"{fe.Field}: fields need a variable of a user type, not {fe.Target.Type}");
                 var field = type.Fields.FirstOrDefault(x => x.Name == fe.Field)

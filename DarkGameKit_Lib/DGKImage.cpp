@@ -350,6 +350,17 @@ static void WarnMissingImage(const char* command, int iImage)
 		std::cerr << "DarkGameKit: " << command << " uses image " << iImage << ", which does not exist\n";
 }
 
+// DBPro's image loader (CImageC.cpp GetTextureCore) takes .png, .dds and .tga files with their
+// own alpha channel and applies the colour key only to the other formats (.bmp, .jpg ...),
+// so black stays opaque in a PNG without alpha
+static bool UsesColorKey(const char* fileName)
+{
+	std::string name = fileName ? fileName : "";
+	std::string ext = name.rfind('.') != std::string::npos ? name.substr(name.rfind('.')) : std::string();
+	for (char& c : ext) c = (char)tolower((unsigned char)c);
+	return ext != ".png" && ext != ".dds" && ext != ".tga";
+}
+
 // ---------------------------------------------------------------------------
 // load / save / delete
 // ---------------------------------------------------------------------------
@@ -365,7 +376,7 @@ void dbLoadImage(const char* szFilename, int iImage, int iTextureFlag, int iDivi
 	}
 	if (iDivideTextureSize > 1)
 		ImageResize(&image, std::max(1, image.width / iDivideTextureSize), std::max(1, image.height / iDivideTextureSize));
-	StoreImage(iImage, image);
+	StoreImage(iImage, image, UsesColorKey(szFilename));
 }
 
 void dbLoadImage(const char* szFilename, int iImage) { dbLoadImage(szFilename, iImage, 0, 0, 0); }

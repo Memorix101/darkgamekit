@@ -87,6 +87,9 @@ including its unusual parts:
 - **Comments and statements:** `;` separates statements outside PRINT/INPUT lines, and
   `name:` with no space before the colon is a label.
 - **Arrays:** arrays are global and indexed 0..N, and DIM keeps their contents.
+- **Variables of a user type:** in a function, `player.x` is the main program's `player` when
+  the function has no variable of that name, even if it is not GLOBAL. A plain name like
+  `score` stays local.
 - **Loops:** FOR evaluates its limit and step on every pass, and a step of 0 ends the loop.
 - **SELECT:** a CASE literal of the other kind compares by its bits.
 - **GOSUB:** RETURN without GOSUB ends the program.

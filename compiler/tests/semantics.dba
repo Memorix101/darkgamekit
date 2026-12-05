@@ -63,6 +63,17 @@ print s$; len(s$)
 if s$ > "abb" then print "greater"
 print mid$("hello", 2); right$("hello", 3)
 
+rem name.field in a function is the main program variable (DBPro), plain names stay local
+type point
+  x
+  y
+endtype
+pt as point
+pt.x = 3
+plain = 4
+movepoint()
+print pt.x; " "; plain
+
 rem integer division by zero ends the program with runtime error 119
 zero = 0
 print "before"
@@ -78,3 +89,8 @@ endfunction
 function later()
   r = late
 endfunction r
+
+function movepoint()
+  pt.x = pt.x + 10
+  plain = plain + 1
+endfunction

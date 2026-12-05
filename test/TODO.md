@@ -18,6 +18,8 @@ restructure sprite to be linked to images instead of being standalone ✔
 sync currentFrame with sprite x y frame ✔
 dbPasteImage transparency flag ✔ (default paste is opaque, as in DBPro)
 dbInput ✔, 3D sound ✔ (pan and distance attenuation)
+image colour key ✔ (dbLoadImage applies it to .bmp, .jpg and the like; .png, .dds and .tga keep
+their own alpha, so black stays opaque in a PNG without alpha, as in DBPro's CImageC.cpp)
 
 ##### Open
 

@@ -215,6 +215,17 @@ function(dgk_add_program target)
     if (MSVC)
         target_compile_options(${target} PRIVATE /utf-8)
     endif()
+    if (CMAKE_GENERATOR MATCHES "Visual Studio")
+        # link again when DarkGameKit changed: MSBuild does not notice (cmake/dgk_relink.cmake)
+        set(libraries "$<TARGET_FILE:DarkGameKit>")
+        if (TARGET DGKBulletPhysics)
+            string(APPEND libraries "|$<TARGET_FILE:DGKBulletPhysics>")
+        endif()
+        add_custom_command(TARGET ${target} PRE_BUILD
+            COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:${target}>" "-DLIBRARIES=${libraries}"
+                -P "${DGK_ROOT_DIR}/cmake/dgk_relink.cmake"
+            VERBATIM)
+    endif()
     set_target_properties(${target} PROPERTIES
         FOLDER "Examples"
         VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:${target}>")
