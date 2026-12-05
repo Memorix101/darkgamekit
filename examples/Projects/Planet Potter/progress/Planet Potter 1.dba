@@ -1,0 +1,43 @@
+Rem Project: Planet Potter
+Rem Created: 25/07/2002 15:38:30
+
+rem Initialise
+sync on : sync rate 60
+
+rem Load environment
+set camera range 1,10000
+load object "media\moonlit\ml.x",100
+scale object 100,20,20,20
+set object cull 100,0
+set object light 100,0
+
+rem Load nine planets
+for p=1 to 9
+ load object "media\planet\planet.x",p
+next p
+
+rem Load player sounds
+load sound "media\sounds\shoot.wav",1
+
+rem Load game sounds
+load sound "media\sounds\appear.wav",11
+for s=12 to 19 : clone sound s,11 : next s
+load sound "media\sounds\explode.wav",21
+for s=22 to 29 : clone sound s,21 : next s
+
+rem Main loop
+do
+
+rem Control player cursor and shot
+if mouseclick()=1 and guncool=-1 then play sound 1 : guncool=3
+if guncool=0 and mouseclick()=0 then guncool=-1
+if guncool>0 then dec guncool
+
+rem Update screen
+sync
+
+rem End loop
+loop
+end
+
+

@@ -1,0 +1,145 @@
+Rem Project: 3DVideo
+Rem Created: 10/08/2002 07:03:30
+rem Hours: 4
+
+rem Init
+sync on : sync rate 0 : hide mouse
+
+rem Change display mode if possible
+if check display mode(1024,768,32)=1 then set display mode 1024,768,32
+
+rem Set default screen
+color backdrop rgb(0,32,32)
+set text font "Verdana"
+ink rgb(0,255,0),0
+set text to bold
+set text size 20
+
+rem Load animation
+load animation "7clicks.wmv",1
+
+rem Animation for texture
+play animation to image 1,1,0,0,320,240
+stop animation 1
+
+rem Create 3D projection
+for p=1 to 3
+ make object box p,320,240,10
+ scale object p,p*250,p*250,p*250
+ if p>1 then ghost object on p,2
+ texture object p,1
+next p
+set object light 1,0
+
+rem Setup camera
+position camera 0,0,-700
+rotate camera 0,0,0
+
+rem Load sound
+load sound "type.wav",1 : set sound volume 1,80 : set sound speed 1,44000
+load sound "type.wav",2 : set sound volume 2,80 : set sound speed 2,44000
+
+rem Text data
+dim htext$(5)
+
+rem Main loop
+begin=1
+while mouseclick()=0
+
+ rem Begin animation and narration
+ if begin=1
+  begin=0
+  restore
+  stop animation 1
+  loop animation 1
+  narstage=0 : pause=0 : text$=""
+  for h=1 to 5 : htext$(h)="" : next h
+  time=timer()
+ endif
+
+ rem Move projection
+ for p=1 to 3
+  a#=wrapvalue(a#+1.0)
+  position object p,cos(a#)*20,sin(a#)*10,p*75
+  yrotate object p,cos(a#)*20
+  zrotate object p,(p-1)*10
+ next p
+
+ rem Output
+ seconds=timer()-time
+ inc pause
+ if pause>=0
+  pause=0
+  if narstage=0
+   read triggersec
+   read leaper
+   narstage=1
+  endif
+  if narstage=1
+   if seconds>=triggersec then narstage=2
+  endif
+  if narstage=2
+   read nar$
+   if nar$="*" then end
+   narstage=3
+   nari=1
+  endif
+  if narstage=3
+   for r=1 to leaper
+    if nari<=len(nar$)
+     a$=mid$(nar$,nari)
+     text$=text$+upper$(a$)
+     if sound playing(1)=0 then play sound 1
+     if sound playing(2)=0 then play sound 2
+     inc nari
+    endif
+   next r
+   if nari>len(nar$)
+    for h=5 to 2 step -1
+     htext$(h)=htext$(h-1)
+    next h
+    htext$(1)=text$
+    narstage=0
+    text$=""
+   endif
+  endif
+ endif
+ basey=screen height()-40
+ for h=1 to 5
+  text 32,basey-(h*16),htext$(h)
+ next h
+ text 32,basey,text$
+
+ rem Update screen
+ sync
+
+rem End loop
+endwhile
+
+rem Narration:
+data 1500,1,"Now you will see how to create your own program"
+data 1500,1,"in just eight clicks."
+data 8500,2,"This is nothing new, as such software"
+data 8500,1,"has existed before."
+data 12250,1,"What is new: I can do it in just seven clicks"
+data 12250,1,"and it is a real programming language!"
+data 18750,2,"By the way, clicks also include key presses"
+data 20000,1,"on the keyboard - clause 1(one)."
+data 25000,2,"First we load the software."
+data 30500,2,"That was two clicks."
+data 32750,1,"The third click is here and the fourth"
+data 32750,2,"is here."
+data 38000,1,"Now we can enter a name."
+data 43000,1,"The fifth click is here."
+data 47500,1,"The sixth click is where we enter a"
+data 47500,1,"very simple program."
+data 55000,1,"The seventh and final click is the click"
+data 55000,1,"to compile and run the program."
+data 61000,1,"Click!"
+data 64000,1,"And off we go."
+data 65000,2,"Hello World, two lines of code."
+data 67500,1,"Very simple."
+data 68500,1,"And all done in just seven clicks!"
+data 71500,1,""
+data 71500,1,"*"
+

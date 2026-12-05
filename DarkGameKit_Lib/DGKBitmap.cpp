@@ -35,7 +35,9 @@ void dbCreateBitmap(int iBitmap, int iWidth, int iHeight, int iSystemMemoryMode)
 	dbCreateBitmap(iBitmap, iWidth, iHeight);
 }
 
-// Loading into bitmap 0 draws the picture onto the screen
+// As DBPro's LoadBitmapCore: loading into the screen or a bitmap that exists draws the
+// picture onto it at 0,0 (clipped, the size stays); a new bitmap takes the picture's size.
+// Either way the bitmap becomes the current bitmap.
 void dbLoadBitmap(const char* szFilename, int iBitmap)
 {
 	Image image = LoadImageFile(szFilename);
@@ -46,21 +48,20 @@ void dbLoadBitmap(const char* szFilename, int iBitmap)
 	}
 	ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
 
-	if (iBitmap == 0)
+	if (iBitmap == 0 || FindBitmap(iBitmap) != nullptr)
 	{
 		Texture2D texture = LoadTextureFromImage(image);
-		BeginDrawTo(0);
+		BeginDrawTo(iBitmap);
 		DrawTexture(texture, 0, 0, WHITE);
 		EndDraw();
 		UnloadTexture(texture);
 	}
 	else
 	{
-		int previous = currentBitmap;
 		dbCreateBitmap(iBitmap, image.width, image.height);
 		WriteBitmap(iBitmap, image);
-		currentBitmap = FindBitmap(previous) ? previous : iBitmap;
 	}
+	currentBitmap = iBitmap;
 	UnloadImage(image);
 }
 

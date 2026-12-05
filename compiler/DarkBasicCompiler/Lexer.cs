@@ -143,6 +143,14 @@ sealed class Lexer
                 space = false;
                 continue;
             }
+            if (char.IsAsciiDigit(c) && DigitWordAt() is { } digitWord)
+            {
+                // command words that start with a digit (LOAD 3DSOUND, 3DS2X)
+                pos += digitWord.Length;
+                Add(TokenKind.Word, digitWord, at, space);
+                space = false;
+                continue;
+            }
             if (char.IsAsciiDigit(c) || (c == '.' && char.IsAsciiDigit(Peek(1))))
             {
                 LexNumber(at, space);
@@ -202,6 +210,19 @@ sealed class Lexer
         }
         tokens.Add(new Token(TokenKind.NewLine, "\n", Here));
         tokens.Add(new Token(TokenKind.End, "", Here));
+    }
+
+    static readonly string[] DigitWords = { "3DSOUND", "3DS2X" };
+
+    /// <summary>A command word starting with a digit at pos, when it is a whole word there.</summary>
+    string? DigitWordAt()
+    {
+        foreach (string w in DigitWords)
+            if (pos + w.Length <= src.Length
+                && string.Compare(src, pos, w, 0, w.Length, StringComparison.OrdinalIgnoreCase) == 0
+                && !IsWordChar(Peek(w.Length)))
+                return w;
+        return null;
     }
 
     /// <summary>DBPro keeps ';' when "print" or "input" appears earlier on the line (a plain substring test).</summary>

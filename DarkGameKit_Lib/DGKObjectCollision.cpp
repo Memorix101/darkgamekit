@@ -84,12 +84,56 @@ static BoundingBox WorldBox(const DGKObject& o)
 	return box;
 }
 
+static bool IsFixedBox(const DGKObject& o) { return o.fixedBox && !o.rotatedBox; }
+
+// DBPro's CheckUnRotatedBoxes (cBoxCol.cpp), for two objects with fixed boxes: the boxes follow
+// position and scale. The side is the one the old positions were nearest, and the response is
+// how far a's new box reaches into b through that side (GET OBJECT COLLISION X/Y/Z; the program
+// subtracts it from a's position).
+static bool CollidesFixedBoxes(const DGKObject& a, const DGKObject& b)
+{
+	auto box = [](const DGKObject& o, const Vector3& at, float* mn, float* mx) {
+		const float s[3] = { o.scale.x, o.scale.y, o.scale.z };
+		const float p[3] = { at.x, at.y, at.z };
+		const float bmn[3] = { o.boxMin.x, o.boxMin.y, o.boxMin.z };
+		const float bmx[3] = { o.boxMax.x, o.boxMax.y, o.boxMax.z };
+		for (int i = 0; i < 3; i++)
+		{
+			mn[i] = p[i] + bmn[i] * s[i];
+			mx[i] = p[i] + bmx[i] * s[i];
+		}
+	};
+	float oA1[3], oA2[3], oB1[3], oB2[3], A1[3], A2[3], B1[3], B2[3];
+	box(a, a.lastPosition, oA1, oA2);
+	box(b, b.lastPosition, oB1, oB2);
+	box(a, a.position, A1, A2);
+	box(b, b.position, B1, B2);
+	for (int i = 0; i < 3; i++)
+		if (!(A1[i] < B2[i] && A2[i] > B1[i]))
+			return false;
+	const float dist[6] = { std::fabs(oA2[0] - oB1[0]), std::fabs(oB2[0] - oA1[0]),
+	                        std::fabs(oA2[1] - oB1[1]), std::fabs(oB2[1] - oA1[1]),
+	                        std::fabs(oA2[2] - oB1[2]), std::fabs(oB2[2] - oA1[2]) };
+	int side = 0;
+	for (int i = 1; i < 6; i++)
+		if (dist[i] < dist[side])
+			side = i;
+	int axis = side / 2;
+	float value = side % 2 == 0 ? A2[axis] - B1[axis] : A1[axis] - B2[axis];
+	(&collisionResponse.x)[axis] = value;
+	return true;
+}
+
+// The response follows DBPro: the overlap to take away from a's position
 static bool Collides(DGKObject& a, DGKObject& b)
 {
 	if (&a == &b || !a.collisionOn || !b.collisionOn || a.excluded || b.excluded)
 		return false;
 	CalculateObjectWorld(a);
 	CalculateObjectWorld(b);
+	collisionResponse = { 0, 0, 0 };
+	if (IsFixedBox(a) && IsFixedBox(b))
+		return CollidesFixedBoxes(a, b);
 	bool boxes = a.collisionType != 0 || b.collisionType != 0;
 	if (!boxes)
 		return Vector3Distance(WorldCenter(a), WorldCenter(b)) < WorldRadius(a) + WorldRadius(b);
@@ -97,20 +141,21 @@ static bool Collides(DGKObject& a, DGKObject& b)
 	BoundingBox ba = WorldBox(a), bb = WorldBox(b);
 	if (!CheckCollisionBoxes(ba, bb))
 		return false;
-	// response: the smallest push that moves a out of b
+	// the smallest push that moves a out of b, taken away rather than added
 	float pushes[6] = { bb.max.x - ba.min.x, -(ba.max.x - bb.min.x), bb.max.y - ba.min.y,
 	                    -(ba.max.y - bb.min.y), bb.max.z - ba.min.z, -(ba.max.z - bb.min.z) };
 	int best = 0;
 	for (int i = 1; i < 6; i++)
 		if (std::fabs(pushes[i]) < std::fabs(pushes[best]))
 			best = i;
-	collisionResponse = { 0, 0, 0 };
-	if (best < 2) collisionResponse.x = pushes[best];
-	else if (best < 4) collisionResponse.y = pushes[best];
-	else collisionResponse.z = pushes[best];
+	if (best < 2) collisionResponse.x = -pushes[best];
+	else if (best < 4) collisionResponse.y = -pushes[best];
+	else collisionResponse.z = -pushes[best];
 	return true;
 }
 
+// Against object 0 every object is checked, as in DBPro: an object with a collision box gets
+// the last object it overlaps, and the response keeps the largest overlap on each axis.
 int dbObjectCollision(int iObjectA, int iObjectB)
 {
 	if (!globalCollision)
@@ -121,10 +166,20 @@ int dbObjectCollision(int iObjectA, int iObjectB)
 	collisionResponse = { 0, 0, 0 };
 	if (iObjectB == 0)
 	{
+		int hit = 0;
+		Vector3 most = { 0, 0, 0 };
 		for (auto& [id, other] : objectRef)
-			if (id != iObjectA && Collides(*a, *other))
-				return id;
-		return 0;
+		{
+			if (id == iObjectA || !Collides(*a, *other))
+				continue;
+			if (std::fabs(collisionResponse.x) > std::fabs(most.x)) most.x = collisionResponse.x;
+			if (std::fabs(collisionResponse.y) > std::fabs(most.y)) most.y = collisionResponse.y;
+			if (std::fabs(collisionResponse.z) > std::fabs(most.z)) most.z = collisionResponse.z;
+			if (hit == 0 || a->fixedBox)
+				hit = id;
+		}
+		collisionResponse = most;
+		return hit;
 	}
 	DGKObject* b = ObjectOrError(iObjectB);
 	return b && Collides(*a, *b) ? 1 : 0;
@@ -358,10 +413,13 @@ void dbCalculateAutomaticCollision(void)
 {
 	for (auto& [id, object] : objectRef)
 	{
-		if (object->autoCollisionRadius <= 0.0f)
-			continue;
-		if (PushOut(object->position, object->lastPosition, object->autoCollisionRadius, object->autoCollisionResponse, id))
+		if (object->autoCollisionRadius > 0.0f
+			&& PushOut(object->position, object->lastPosition, object->autoCollisionRadius, object->autoCollisionResponse, id))
 			CalculateObjectWorld(*object);
+		// Every object starts the next cycle where it is now (DBPro does this for automatic
+		// collision objects only). A box that was placed once and never moved again then
+		// stands still for the side test of fixed collision boxes, instead of seeming to come
+		// from where it was made (RoomDemo's sliding blocks).
 		object->lastPosition = object->position;
 	}
 	static std::map<int, Vector3> lastCameraPosition;

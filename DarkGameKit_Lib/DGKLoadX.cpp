@@ -3,6 +3,7 @@
 // animation keys the way DarkBASIC Pro's ConvX converter does.
 #include "DGK3D.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -898,7 +899,12 @@ namespace
 		{
 			DGKMeshPtr mesh = ReadMesh(node);
 			if (!object.frames[frameIndex].mesh)
+			{
 				object.frames[frameIndex].mesh = mesh;
+				// a frame without a name takes its mesh's name, as in DBPro
+				if (object.frames[frameIndex].name.empty())
+					object.frames[frameIndex].name = node.name;
+			}
 			else
 			{
 				// a frame holds one mesh: further meshes become child frames
@@ -974,37 +980,56 @@ namespace
 				if (c.type == "Material" && !c.name.empty())
 					namedMaterials[c.name] = &c;
 
-			int topFrames = 0, topMeshes = 0;
+			// As DBPro's X converter (ConvX.cpp): the object has a root frame of its own (limb 0),
+			// even when the file has a single top-level frame; top-level meshes go into it.
+			object.frames.clear();
+			AddFrame("", -1);
 			for (const XNode& c : root.children)
 			{
-				if (c.type == "Frame") topFrames++;
-				if (c.type == "Mesh") topMeshes++;
+				if (c.type == "Frame")
+					ReadFrame(c, AddFrame(c.name, 0));
+				else if (c.type == "Mesh")
+					AddMesh(c, 0);
 			}
-			object.frames.clear();
-			if (topFrames == 1 && topMeshes == 0)
-			{
-				// the file's single top-level frame is limb 0
-				for (const XNode& c : root.children)
-					if (c.type == "Frame")
-					{
-						AddFrame(c.name, -1);
-						ReadFrame(c, 0);
-					}
-			}
-			else
-			{
-				AddFrame("root", -1);
-				for (const XNode& c : root.children)
-				{
-					if (c.type == "Frame")
-						ReadFrame(c, AddFrame(c.name, 0));
-					else if (c.type == "Mesh")
-						AddMesh(c, 0);
-				}
-			}
+			NumberLikeDBPro();
 			for (const XNode& c : root.children)
 				if (c.type == "AnimationSet")
 					ReadAnimationSet(c);
+		}
+
+		/// <summary>
+		/// DBPro's XFILE_CreateFrame puts each new frame in front of its parent's children, so
+		/// siblings end up in reverse file order; limbs are then numbered depth first.
+		/// </summary>
+		void NumberLikeDBPro()
+		{
+			std::vector<int> order;
+			std::vector<int> stack = { 0 };
+			while (!stack.empty())
+			{
+				int f = stack.back();
+				stack.pop_back();
+				order.push_back(f);
+				// reverse file order: the first child to visit is the last one read, so it goes on the stack last
+				for (int child : object.frames[f].children)
+					stack.push_back(child);
+			}
+			std::vector<int> newIndex(object.frames.size(), -1);
+			for (size_t i = 0; i < order.size(); i++)
+				newIndex[order[i]] = (int)i;
+			std::vector<DGKFrame> numbered;
+			numbered.reserve(order.size());
+			for (int old : order)
+			{
+				DGKFrame frame = std::move(object.frames[old]);
+				if (frame.parent >= 0)
+					frame.parent = newIndex[frame.parent];
+				std::reverse(frame.children.begin(), frame.children.end());
+				for (int& child : frame.children)
+					child = newIndex[child];
+				numbered.push_back(std::move(frame));
+			}
+			object.frames = std::move(numbered);
 		}
 	};
 }

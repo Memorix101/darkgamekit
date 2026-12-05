@@ -178,63 +178,38 @@ void dbMakeStaticCollisionBox(float fX1, float fY1, float fZ1, float fX2, float 
 	staticBoxes.push_back(MakeBox(fX1, fY1, fZ1, fX2, fY2, fZ2));
 }
 
-// A box moving from the old to the new bounds hits the collision boxes it overlaps at the new
-// bounds. The adjustment (GET STATIC COLLISION X/Y/Z, to add to the new position) pushes it
-// back out along the axes on which the old bounds were clear of the box, so movement along
-// the other axes slides; a box that started inside is pushed out the shortest way.
+// As DBPro's CPolyPool::CheckColBox: the new bounds hit each collision box they touch. For
+// each one, the side is the one the old bounds were nearest, and GET STATIC COLLISION X/Y/Z
+// is how far the new bounds reach into the box through that side (the program subtracts it
+// from its position). Each box sets only its side's axis; a later box on the same axis wins.
 int dbGetStaticCollisionHit(float fOldX1, float fOldY1, float fOldZ1, float fOldX2, float fOldY2, float fOldZ2,
 	float fNX1, float fNY1, float fNZ1, float fNX2, float fNY2, float fNZ2)
 {
-	StaticBox old = MakeBox(fOldX1, fOldY1, fOldZ1, fOldX2, fOldY2, fOldZ2);
-	StaticBox now = MakeBox(fNX1, fNY1, fNZ1, fNX2, fNY2, fNZ2);
-	Vector3 adjust = { 0, 0, 0 };
+	const float o1[3] = { fOldX1, fOldY1, fOldZ1 }, o2[3] = { fOldX2, fOldY2, fOldZ2 };
+	const float n1[3] = { fNX1, fNY1, fNZ1 }, n2[3] = { fNX2, fNY2, fNZ2 };
+	float result[3] = { 0, 0, 0 };
 	int hit = 0;
 	for (const StaticBox& box : staticBoxes)
 	{
-		if (!Overlaps(now, box))
+		const float* b1 = &box.min.x;
+		const float* b2 = &box.max.x;
+		bool touches = true;
+		for (int a = 0; a < 3; a++)
+			touches = touches && n1[a] <= b2[a] && n2[a] >= b1[a];
+		if (!touches)
 			continue;
+		const float dist[6] = { std::fabs(o2[0] - b1[0]), std::fabs(b2[0] - o1[0]),
+		                        std::fabs(o2[1] - b1[1]), std::fabs(b2[1] - o1[1]),
+		                        std::fabs(o2[2] - b1[2]), std::fabs(b2[2] - o1[2]) };
+		int side = 0;
+		for (int i = 1; i < 6; i++)
+			if (dist[i] < dist[side])
+				side = i;
+		int axis = side / 2;
+		result[axis] = side % 2 == 0 ? n2[axis] - b1[axis] : n1[axis] - b2[axis];
 		hit = 1;
-		float push[3] = { 0, 0, 0 };
-		bool clear[3] = { false, false, false };
-		const float* oMin = &old.min.x; const float* oMax = &old.max.x;
-		const float* nMin = &now.min.x; const float* nMax = &now.max.x;
-		const float* bMin = &box.min.x; const float* bMax = &box.max.x;
-		bool any = false;
-		for (int a = 0; a < 3; a++)
-		{
-			if (oMax[a] <= bMin[a]) { push[a] = bMin[a] - nMax[a]; clear[a] = true; }
-			else if (oMin[a] >= bMax[a]) { push[a] = bMax[a] - nMin[a]; clear[a] = true; }
-			else
-			{
-				float down = bMin[a] - nMax[a], up = bMax[a] - nMin[a];
-				push[a] = std::fabs(down) < std::fabs(up) ? down : up;
-			}
-			any = any || clear[a];
-		}
-		float delta[3] = { 0, 0, 0 };
-		if (any)
-		{
-			for (int a = 0; a < 3; a++)
-				if (clear[a])
-					delta[a] = push[a];
-		}
-		else
-		{
-			int best = 0;
-			for (int a = 1; a < 3; a++)
-				if (std::fabs(push[a]) < std::fabs(push[best]))
-					best = a;
-			delta[best] = push[best];
-		}
-		float* nMinW = &now.min.x; float* nMaxW = &now.max.x; float* adj = &adjust.x;
-		for (int a = 0; a < 3; a++)
-		{
-			nMinW[a] += delta[a];
-			nMaxW[a] += delta[a];
-			adj[a] += delta[a];
-		}
 	}
-	staticCollision = adjust;
+	staticCollision = { result[0], result[1], result[2] };
 	return hit;
 }
 float dbGetStaticCollisionX(void) { return staticCollision.x; }
