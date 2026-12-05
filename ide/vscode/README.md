@@ -37,7 +37,7 @@ projects (`.dbpro`). It compiles and runs them with dgkc, DarkGameKit's DarkBASI
 ## Setup
 
 The extension finds the DarkGameKit checkout above the opened folder or above the extension
-itself, or through `DGK_ROOT`; otherwise set `darkbasic.darkGameKit`. Build dgkc once:
+itself, the checkout `install.ps1` installed it from, or through `DGK_ROOT`; otherwise set `darkbasic.darkGameKit`. Build dgkc once:
 
 ```
 dotnet build compiler/DarkBasicCompiler -c Release
@@ -60,11 +60,24 @@ Settings:
 
 ## Installing
 
+On Windows, `install.ps1` builds dgkc, packs the extension and installs it into VS Code. It
+needs no npm or internet connection. The installed extension remembers the checkout it came
+from (`dgk-checkout.txt`), so it finds dgkc and the help from any folder.
+
 ```
-cd ide/vscode
-npm run package                       # makes darkbasic-<version>.vsix
-code --install-extension darkbasic-0.1.0.vsix
+powershell -ExecutionPolicy Bypass -File ide\vscode\install.ps1
 ```
+
+| Option | |
+|---|---|
+| `-Code <code.cmd>` | VS Code's command line, if it is not on the PATH or in the usual folder |
+| `-ExtensionsDir <dir>` | install into this extensions folder |
+| `-NoCompiler` | do not build dgkc |
+| `-PackageOnly` | only make `darkbasic-<version>.vsix`, without the checkout's path, for another PC |
+| `-Uninstall` | remove the extension |
+
+Elsewhere, `npm run package` makes the `.vsix` (with vsce), and
+`code --install-extension darkbasic-0.1.0.vsix` installs it.
 
 To work on the extension, open `ide/vscode` in VS Code and press F5 (*Run Extension*).
 

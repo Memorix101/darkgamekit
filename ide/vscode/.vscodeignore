@@ -5,3 +5,4 @@ scripts/**
 package-lock.json
 *.vsix
 .vscode-test/**
+install.ps1

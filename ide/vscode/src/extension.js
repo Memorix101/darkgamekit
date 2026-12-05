@@ -47,7 +47,19 @@ function checkout() {
     if (s.dgkc && path.isAbsolute(s.dgkc))
         folders.push(path.dirname(s.dgkc));
     folders.push(__dirname);
+    const installed = installedCheckout();
+    if (installed)
+        folders.push(installed);
     return dgkc.findCheckout(s.checkout, folders);
+}
+
+/** The checkout that install.ps1 recorded in an installed copy of the extension. */
+function installedCheckout() {
+    try {
+        return fs.readFileSync(path.join(__dirname, '..', 'dgk-checkout.txt'), 'utf8').trim();
+    } catch {
+        return '';
+    }
 }
 
 function tool() {
