@@ -8,8 +8,11 @@ static DGKMusic* FindMusic(int iMusic)
 
 void dbLoadMusic(const char* szFilename, int iMusic)
 {
-	Music music = LoadMusicStream(szFilename);
-	if (!IsMusicValid(music))
+	std::string file = szFilename ? szFilename : "";
+	Music music = {};
+	std::shared_ptr<std::vector<unsigned char>> memory;
+	bool loaded = IsMidiFile(file) ? LoadMidiMusic(file, music, memory) : IsMusicValid(music = LoadMusicStream(file.c_str()));
+	if (!loaded)
 	{
 		std::cerr << "DarkGameKit: dbLoadMusic could not load \"" << szFilename << "\"\n";
 		return;
@@ -19,6 +22,7 @@ void dbLoadMusic(const char* szFilename, int iMusic)
 	DGKMusic entry;
 	entry.id = iMusic;
 	entry.music = music;
+	entry.memory = memory;
 	entry.music.looping = false;
 	musicRef[iMusic] = entry;
 }

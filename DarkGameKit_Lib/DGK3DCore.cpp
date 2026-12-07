@@ -704,14 +704,19 @@ unsigned int StoreModelTexture(const std::string& key, const Image& image)
 void DetachImageFromMeshes(int iImage, const Image& pixels)
 {
 	// Direct3D objects keep the texture they were given: an image number that is about to be
-	// replaced (a camera starts drawing into it) stays on the meshes as its current picture
+	// replaced (loaded again, grabbed at another size, or a camera starts drawing into it) stays
+	// on the meshes and matrices as its current picture
 	static int replacement = 0;
 	unsigned int texture = 0;
+	auto replacementTexture = [&]() {
+		if (texture == 0)
+			texture = StoreModelTexture("replaced image " + std::to_string(++replacement), pixels);
+		return texture;
+	};
 	auto detach = [&](DGKTextureStage& stage) {
 		if (stage.image != iImage)
 			return;
-		if (texture == 0)
-			texture = StoreModelTexture("replaced image " + std::to_string(++replacement), pixels);
+		replacementTexture();
 		stage.image = 0;
 		stage.modelTexture = texture;
 		stage.modelWidth = pixels.width;
@@ -726,6 +731,7 @@ void DetachImageFromMeshes(int iImage, const Image& pixels)
 				for (DGKSubset& subset : frame.mesh->subsets)
 					detach(subset.texture);
 			}
+	DetachImageFromMatrices(iImage, replacementTexture, pixels.width, pixels.height);
 }
 
 void ShutdownModelTextures()

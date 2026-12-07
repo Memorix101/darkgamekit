@@ -338,14 +338,18 @@ void UpdateAnimationCycle();                // advances playing animations (once
 void ResolveBonesAndAnimations(DGKObject& object);
 
 // model files
-bool LoadModelFile(const std::string& fileName, DGKObject& object);  // .x .dbo .obj .gltf .glb .iqm .m3d
+bool LoadModelFile(const std::string& fileName, DGKObject& object);  // .x .3ds .dbo .obj .gltf .glb .iqm .m3d
 bool LoadXFile(const std::string& fileName, DGKObject& object);
+// an .x file already in memory; modelDir is where its textures are looked for, fileName names it in messages
+bool LoadXData(const std::vector<unsigned char>& data, const std::string& modelDir, const std::string& fileName, DGKObject& object);
+bool Load3DSFile(const std::string& fileName, DGKObject& object); // through .x text, as DBPro's Conv3DS
 bool LoadDBOFile(const std::string& fileName, DGKObject& object);
 bool SaveDBOFile(const std::string& fileName, const DGKObject& object);
 unsigned int LoadModelTexture(const std::string& modelDir, const std::string& name, int* width, int* height);
 unsigned int StoreModelTexture(const std::string& key, const Image& image); // texture from pixels (embedded textures)
 void ShutdownModelTextures();
 void DetachImageFromMeshes(int iImage, const Image& pixels); // meshes keep this picture when the image number is reused
+void DetachImageFromMatrices(int iImage, const std::function<unsigned int()>& texture, int width, int height); // DGKMatrix.cpp
 
 // primitives (mesh space, DBPro layouts)
 DGKMeshPtr MakeMeshBox(float w, float h, float d);

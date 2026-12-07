@@ -1,0 +1,54 @@
+version=DBP1.00
+;****DarkBASIC Professional Project****
+;[Created by BLUE IDE - Version 2.0.22a]
+;Basic project details
+project name=
+project comments=
+;
+;Files
+final source=_Temp.dbsource
+main=lesson_19mh.dba
+executable=lesson_19.exe
+build type=exe
+ 
+;Debug Mode YES/NO
+CLI=NO
+ 
+;====Media Settings====
+compression=NO
+encryption=NO
+media root path=C:\Documents and Settings\Owner\Desktop\Limit Rush\
+ 
+;====Included Media====
+ 
+;> Cursors
+ 
+;> Icons
+ 
+;====Other Settings====
+app title=DarkBASIC Pro Project
+graphics mode=fulldesktop
+fullscreen resolution=640x480x16
+window resolution=640x480
+compression=NO
+encryption=NO
+ 
+;====Version Information====
+vercomments=
+vercompany=
+vercopyright=
+verfiledesc=
+verfilename=
+verfilenumber=v1.0
+verinternal=
+verproduct=
+verproductnumber=v1.0
+vertrademark=
+ 
+;====Project Organization====
+ 
+;====Config/setup.ini values====
+RemoveSafetyCode=NO
+SafeArrays=YES
+LocalTempFolder=NO
+ExternaliseDLLS=NO

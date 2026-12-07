@@ -97,6 +97,7 @@ void ShutdownAudio()
 	}
 	musicRef.clear();
 	soundRef.clear();
+	ShutdownMidi();
 }
 
 // ---------------------------------------------------------------------------

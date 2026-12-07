@@ -85,6 +85,14 @@ FetchContent_Declare(pl_mpeg
 FetchContent_MakeAvailable(pl_mpeg) # no CMakeLists.txt: only downloads it
 
 # ---------------------------------------------------------------------------
+# TinySoundFont: MIDI music, played with a SoundFont (two single headers)
+# ---------------------------------------------------------------------------
+FetchContent_Declare(tinysoundfont
+    URL https://github.com/schellingb/TinySoundFont/archive/a3621a19c6504885cd9583e6e26c35bc954fc8ec.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(tinysoundfont) # no CMakeLists.txt: only downloads it
+
+# ---------------------------------------------------------------------------
 # Bullet Physics: DBPro's physics commands (ODE_* and BPhys_*, see DGKBullet.cpp)
 # Only the release archive is downloaded; DarkGameKit compiles the three core
 # libraries itself instead of running Bullet's own build (demos, tests, Python).
@@ -134,9 +142,11 @@ add_library(DarkGameKit STATIC
     DarkGameKit_Lib/DGKImage.cpp
     DarkGameKit_Lib/DGKInput.cpp
     DarkGameKit_Lib/DGKLight.cpp
+    DarkGameKit_Lib/DGKLoad3DS.cpp
     DarkGameKit_Lib/DGKLoadDBO.cpp
     DarkGameKit_Lib/DGKLoadX.cpp
     DarkGameKit_Lib/DGKMatrix.cpp
+    DarkGameKit_Lib/DGKMidi.cpp
     DarkGameKit_Lib/DGKMemblock.cpp
     DarkGameKit_Lib/DGKMultiplayer.cpp
     DarkGameKit_Lib/DGKMusic.cpp
@@ -163,7 +173,7 @@ add_library(DarkGameKit STATIC
     DarkGameKit_Lib/DGKVideoSystem.cpp
 )
 target_include_directories(DarkGameKit PUBLIC DarkGameKit_Lib)
-target_include_directories(DarkGameKit PRIVATE ${pl_mpeg_SOURCE_DIR})
+target_include_directories(DarkGameKit PRIVATE ${pl_mpeg_SOURCE_DIR} ${tinysoundfont_SOURCE_DIR})
 target_link_libraries(DarkGameKit PUBLIC raylib)
 find_package(Threads REQUIRED)
 target_link_libraries(DarkGameKit PUBLIC Threads::Threads) # the multiplayer network thread

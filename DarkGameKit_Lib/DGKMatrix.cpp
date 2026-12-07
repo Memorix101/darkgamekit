@@ -23,6 +23,8 @@ namespace
 		std::vector<Vector3> normal;
 		std::vector<int> tile;
 		int image = 0;
+		unsigned int keptTexture = 0; // the image's picture after its number was reused (not owned)
+		int keptWidth = 0, keptHeight = 0;
 		int across = 1, down = 1;
 		float trimX = 0, trimY = 0;
 		Vector3 position = { 0, 0, 0 };
@@ -109,7 +111,11 @@ namespace
 	void UpdateTextureStage(DGKMatrixData& m)
 	{
 		// DBPro draws wireframe matrices without their texture
-		m.mesh->stages[0].image = m.mesh->wireframe ? 0 : m.image;
+		DGKTextureStage& stage = m.mesh->stages[0];
+		stage.image = m.mesh->wireframe ? 0 : m.image;
+		stage.modelTexture = m.mesh->wireframe ? 0 : m.keptTexture;
+		stage.modelWidth = m.keptWidth;
+		stage.modelHeight = m.keptHeight;
 	}
 
 	// DBPro's DB_GetGridGroundLevel: height on the cell's triangle below (x, z)
@@ -389,6 +395,7 @@ void dbPrepareMatrixTexture(int iID, int iImage, int iAcross, int iDown)
 	if (iAcross < 1 || iDown < 1)
 		return;
 	m->image = iImage;
+	m->keptTexture = 0;
 	m->across = iAcross;
 	m->down = iDown;
 	m->mesh->wireframe = false;
@@ -523,7 +530,20 @@ int dbMatrixTileCount(int iID)
 int dbMatrixTilesExist(int iID)
 {
 	DGKMatrixData* m = MatrixOrError(iID);
-	return m && m->image != 0 ? 1 : 0;
+	return m && (m->image != 0 || m->keptTexture != 0) ? 1 : 0;
+}
+
+void DetachImageFromMatrices(int iImage, const std::function<unsigned int()>& texture, int width, int height)
+{
+	for (auto& [id, m] : matrixRef)
+		if (m->image == iImage)
+		{
+			m->image = 0;
+			m->keptTexture = texture();
+			m->keptWidth = width;
+			m->keptHeight = height;
+			UpdateTextureStage(*m);
+		}
 }
 
 int dbMatrixWireframeState(int iID)

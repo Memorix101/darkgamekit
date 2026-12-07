@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -174,8 +175,14 @@ struct DGKMusic
 	bool paused = false;
 	int volume = 100;        // 0..100
 	int speed = 100;         // percent
+	std::shared_ptr<std::vector<unsigned char>> memory; // file data raylib streams from (MIDI rendered to WAV)
 };
 extern std::map<int, DGKMusic> musicRef;
+
+// MIDI music (DGKMidi.cpp): the song played with a SoundFont into a WAV in memory
+bool IsMidiFile(const std::string& fileName);
+bool LoadMidiMusic(const std::string& fileName, Music& music, std::shared_ptr<std::vector<unsigned char>>& memory);
+void ShutdownMidi();
 
 void UpdateAudio();          // called once per frame by the renderer
 void ShutdownAudio();

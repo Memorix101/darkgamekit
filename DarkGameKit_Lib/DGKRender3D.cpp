@@ -575,6 +575,14 @@ bool Has3DContent()
 	return !objectRef.empty() || !hooks.empty() || cameraRef.size() > 1;
 }
 
+// glClear leaves the depth buffer alone while depth writes are off, as a ghosted or no-zwrite
+// mesh leaves them: without this, the clear before locked objects would keep the scene's depth
+static void ClearBuffers()
+{
+	rlEnableDepthMask();
+	rlClearScreenBuffers();
+}
+
 // ---------------------------------------------------------------------------
 // one mesh
 // ---------------------------------------------------------------------------
@@ -1035,7 +1043,7 @@ static void RenderCamera(DGKCamera& camera, int targetWidth, int targetHeight, b
 	if (backdrop)
 	{
 		rlClearColor(clear.r, clear.g, clear.b, 255);
-		rlClearScreenBuffers();
+		ClearBuffers();
 		if (camera.backdropImage != 0)
 		{
 			Texture2D texture = ImageTexture3D(camera.backdropImage);
@@ -1053,7 +1061,7 @@ static void RenderCamera(DGKCamera& camera, int targetWidth, int targetHeight, b
 	else
 	{
 		rlColorMask(false, false, false, false);
-		rlClearScreenBuffers();
+		ClearBuffers();
 		rlColorMask(true, true, true, true);
 	}
 	rlDisableScissorTest();
@@ -1238,7 +1246,7 @@ static void RenderCamera(DGKCamera& camera, int targetWidth, int targetHeight, b
 		rlColorMask(false, false, false, false);
 		rlEnableScissorTest();
 		rlScissor(vx, glY, vw, vh);
-		rlClearScreenBuffers(); // depth only
+		ClearBuffers(); // depth only
 		rlDisableScissorTest();
 		rlColorMask(true, true, true, true);
 		dgkgl::Enable(true);
@@ -1278,7 +1286,7 @@ static void RenderCamera(DGKCamera& camera, int targetWidth, int targetHeight, b
 		rlColorMask(false, false, false, false);
 		rlEnableScissorTest();
 		rlScissor(vx, glY, vw, vh);
-		rlClearScreenBuffers();
+		ClearBuffers();
 		rlDisableScissorTest();
 		rlColorMask(true, true, true, true);
 		for (const DGKDrawItem* item : noZ)
@@ -1289,7 +1297,7 @@ static void RenderCamera(DGKCamera& camera, int targetWidth, int targetHeight, b
 		rlColorMask(false, false, false, false);
 		rlEnableScissorTest();
 		rlScissor(vx, glY, vw, vh);
-		rlClearScreenBuffers();
+		ClearBuffers();
 		rlDisableScissorTest();
 		rlColorMask(true, true, true, true);
 		setPass(true);

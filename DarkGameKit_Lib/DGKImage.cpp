@@ -1,4 +1,5 @@
 #include "DGKImage.h"
+#include "DGK3D.h"
 
 #include <rlgl.h>
 
@@ -376,6 +377,10 @@ void dbLoadImage(const char* szFilename, int iImage, int iTextureFlag, int iDivi
 	}
 	if (iDivideTextureSize > 1)
 		ImageResize(&image, std::max(1, image.width / iDivideTextureSize), std::max(1, image.height / iDivideTextureSize));
+	// DBPro makes a new texture: objects textured with the old picture keep it
+	if (DGKImage* previous = FindImage(iImage))
+		if (previous->image.data != nullptr)
+			DetachImageFromMeshes(iImage, previous->image);
 	StoreImage(iImage, image, UsesColorKey(szFilename));
 }
 
@@ -427,6 +432,11 @@ void dbGetImage(int iImage, int iLeft, int iTop, int iRight, int iBottom)
 	Image pixels = ReadScreenBitmap(currentBitmap);
 	Image area = ImageFromImage(pixels, { (float)iLeft, (float)iTop, (float)(iRight - iLeft), (float)(iBottom - iTop) });
 	UnloadImage(pixels);
+	// DBPro grabs into the existing texture when the size is the same, so textured objects show
+	// the new picture; at another size it makes a new texture and the objects keep the old one
+	if (DGKImage* previous = FindImage(iImage))
+		if (previous->image.data != nullptr && (previous->image.width != area.width || previous->image.height != area.height))
+			DetachImageFromMeshes(iImage, previous->image);
 	StoreImage(iImage, area);
 }
 

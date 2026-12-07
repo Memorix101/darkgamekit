@@ -1040,6 +1040,11 @@ bool LoadXFile(const std::string& fileName, DGKObject& object)
 	if (!file)
 		return false;
 	std::vector<unsigned char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	return LoadXData(data, std::filesystem::path(fileName).parent_path().string(), fileName, object);
+}
+
+bool LoadXData(const std::vector<unsigned char>& data, const std::string& modelDir, const std::string& fileName, DGKObject& object)
+{
 	if (data.size() < 16 || std::memcmp(data.data(), "xof ", 4) != 0)
 	{
 		std::cerr << "DarkGameKit: '" << fileName << "' is not a DirectX file\n";
@@ -1097,7 +1102,7 @@ bool LoadXFile(const std::string& fileName, DGKObject& object)
 	}
 
 	Loader loader(object);
-	loader.modelDir = std::filesystem::path(fileName).parent_path().string();
+	loader.modelDir = modelDir;
 	loader.Build(root);
 	if (object.frames.empty())
 		object.frames.push_back(DGKFrame());

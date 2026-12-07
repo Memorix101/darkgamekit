@@ -1374,6 +1374,8 @@ bool LoadModelFile(const std::string& fileName, DGKObject& object)
 	std::string ext = Extension(fileName);
 	if (ext == ".x")
 		return LoadXFile(fileName, object);
+	if (ext == ".3ds")
+		return Load3DSFile(fileName, object);
 	if (ext == ".dbo")
 		return LoadDBOFile(fileName, object);
 	return LoadRaylibModel(fileName, object);
