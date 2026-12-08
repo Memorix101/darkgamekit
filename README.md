@@ -11,8 +11,8 @@ It aims to provide native cross-platform support for Windows, Linux, Mac and oth
 > This project is developed with substantial AI assistance.
 
 Dark Game Kit is maintained by one person. A cross-platform reimplementation of
-DarkGDK and DarkBASIC Professional would normally need a team, and without AI
-coding tools this project would not exist.
+DarkGDK and DarkBASIC Professional would normally need a team, and without
+Claude Code this project would not exist.
 
 - **Code** is largely AI generated under my direction and reviewed by me.
 - **Design and architecture** decisions are mine.
