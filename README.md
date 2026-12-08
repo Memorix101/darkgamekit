@@ -5,6 +5,21 @@ It aims to provide native cross-platform support for Windows, Linux, Mac and oth
 
 <img src="https://i.imgur.com/ZcOeHS4.gif" width="1000"><br/>
 
+## AI Disclosure
+
+> [!NOTE]
+> This project is developed with substantial AI assistance.
+
+Dark Game Kit is maintained by one person. A cross-platform reimplementation of
+DarkGDK and DarkBASIC Professional would normally need a team, and without AI
+coding tools this project would not exist.
+
+- **Code** is largely AI generated under my direction and reviewed by me.
+- **Design and architecture** decisions are mine.
+- **Testing** is done by hand against the original DarkGDK and DBPro behaviour.
+
+If you find a bug or something that looks wrong, please open an issue.
+
 ## Building
 
 DarkGameKit builds with CMake (3.26 or newer). raylib is downloaded automatically
