@@ -1002,8 +1002,16 @@ namespace
 
 	void InsertAfterVersion(std::string& glsl, const std::string& text)
 	{
-		size_t line = glsl.find('\n');
-		glsl.insert(line == std::string::npos ? 0 : line + 1, text);
+		// after "#version" and, in GLSL ES, the default precisions
+		size_t at = 0;
+		while (glsl.compare(at, 8, "#version") == 0 || glsl.compare(at, 10, "precision ") == 0)
+		{
+			size_t line = glsl.find('\n', at);
+			if (line == std::string::npos)
+				break;
+			at = line + 1;
+		}
+		glsl.insert(at, text);
 	}
 
 	void InsertAtMainEnd(std::string& glsl, const std::string& text)

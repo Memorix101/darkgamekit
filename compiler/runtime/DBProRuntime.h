@@ -58,6 +58,10 @@ inline bool (*runtimeErrorHook)(const char* message) = nullptr;
 /// DGK_WINDOWED=1 keeps the window (for automatic tests).
 inline void InitialDisplay(int mode)
 {
+#if defined(__EMSCRIPTEN__)
+	(void)mode; // the page decides how large the program is shown
+	return;
+#endif
 	const char* windowed = std::getenv("DGK_WINDOWED");
 	if (windowed && *windowed && std::strcmp(windowed, "0") != 0)
 		return;
@@ -107,7 +111,7 @@ inline void Tick()
 			return;
 		}
 	}
-	if (IsWindowReady() && WindowShouldClose())
+	if (IsWindowReady() && DGKShouldClose())
 		End();
 }
 

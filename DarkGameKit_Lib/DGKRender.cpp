@@ -50,7 +50,7 @@ void main()
 	finalColor = vec4(vec3(ramp) / 65535.0, c.a);
 }
 )";
-	gammaShader = LoadShaderFromMemory(nullptr, fragment);
+	gammaShader = LoadShaderFromMemory(nullptr, DGKShaderSource(fragment).c_str());
 	if (!IsShaderValid(gammaShader))
 	{
 		gammaShader = {};
@@ -354,6 +354,7 @@ void RenderFrame()
 	DrawTrialModeWatermark(windowWidth, windowHeight);
 	DrawFPS(10, 10);
 	EndDrawing();
+	DGKEndFrame();
 
 	// mouse coordinates are reported in screen (back buffer) pixels
 	if (windowWidth > 0 && windowHeight > 0)
@@ -394,5 +395,5 @@ bool LoopGDK()
 		RenderFrame();
 	frameRendered = false;
 
-	return !WindowShouldClose();
+	return !DGKShouldClose();
 }

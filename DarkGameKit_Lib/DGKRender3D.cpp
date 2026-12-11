@@ -375,7 +375,7 @@ void main()
 	{
 		if (shader != 0)
 			return true;
-		shader = rlLoadShaderProgram(vertexShaderCode, fragmentShaderCode);
+		shader = rlLoadShaderProgram(DGKShaderSource(vertexShaderCode).c_str(), DGKShaderSource(fragmentShaderCode).c_str());
 		if (shader == 0)
 		{
 			std::cerr << "DarkGameKit: the 3D shader failed to compile\n";

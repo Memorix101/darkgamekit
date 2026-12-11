@@ -79,6 +79,7 @@ void UpdateAudio()
 			PlaySound(Playing(sound));
 	}
 
+	UpdateMidi();
 	for (auto& [id, music] : musicRef)
 		UpdateMusicStream(music.music);
 }

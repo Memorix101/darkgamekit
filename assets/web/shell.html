@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarkGameKit</title>
+<link rel="icon" href="data:,">
+<style>
+	html, body { margin: 0; height: 100%; background: #0b0d12; color: #d6dbe6; overflow: hidden;
+		font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+	#stage { position: fixed; inset: 0; display: grid; place-items: center; }
+	canvas { display: block; background: #000; outline: none; image-rendering: auto; }
+	#cover { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0d12; text-align: center; }
+	#cover[hidden] { display: none; }
+	#cover h1 { margin: 0 0 .25em; font-size: 28px; font-weight: 600; color: #fff; }
+	#cover p { margin: 0 0 1.5em; color: #8b93a5; }
+	#start { font: inherit; font-size: 17px; padding: .7em 2.2em; border: 0; border-radius: 6px;
+		background: #3d7bfd; color: #fff; cursor: pointer; }
+	#start:hover { background: #5a8fff; }
+	#start:disabled { background: #2a3040; color: #8b93a5; cursor: default; }
+	#bar { width: 260px; height: 4px; margin: 1.5em auto 0; background: #1c2130; border-radius: 2px; overflow: hidden; visibility: hidden; }
+	#bar div { width: 0; height: 100%; background: #3d7bfd; }
+	#log { position: fixed; left: 0; right: 0; bottom: 0; max-height: 40%; margin: 0; padding: 8px 12px; overflow: auto;
+		background: rgba(11, 13, 18, .9); color: #ffb4a8; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+	#log:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas></div>
+<div id="cover">
+	<div>
+		<h1 id="title"></h1>
+		<p id="status">Escape ends the program</p>
+		<button id="start">Start</button>
+		<div id="bar"><div></div></div>
+	</div>
+</div>
+<pre id="log"></pre>
+<!-- the program's script; it is added to the page when Start is clicked, so sound may play -->
+<template id="program">{{{ SCRIPT }}}</template>
+<script>
+	const canvas = document.getElementById('canvas');
+	const cover = document.getElementById('cover');
+	const status = document.getElementById('status');
+	const start = document.getElementById('start');
+	const bar = document.getElementById('bar');
+	const log = document.getElementById('log');
+	const query = new URLSearchParams(location.search);
+
+	const name = decodeURIComponent(location.pathname.split('/').pop().replace(/\.html$/, ''));
+	document.title = (query.get('title') || name) + ' - DarkGameKit';
+	document.getElementById('title').textContent = query.get('title') || name;
+
+	// the canvas has the program's resolution; show it as large as the page allows
+	function fit() {
+		if (!canvas.width || !canvas.height)
+			return;
+		const scale = Math.min(innerWidth / canvas.width, innerHeight / canvas.height);
+		canvas.style.width = Math.floor(canvas.width * scale) + 'px';
+		canvas.style.height = Math.floor(canvas.height * scale) + 'px';
+	}
+	addEventListener('resize', fit);
+	new MutationObserver(fit).observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+
+	// keys go to the program, not to the page (scrolling, the browser's search)
+	addEventListener('keydown', (e) => {
+		if (!cover.hidden)
+			return;
+		if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab', 'Backspace', '/', "'"].includes(e.key) || /^F\d+$/.test(e.key) && e.key !== 'F5' && e.key !== 'F11' && e.key !== 'F12')
+			e.preventDefault();
+	});
+
+	function ended(text) {
+		cover.hidden = false;
+		bar.style.visibility = 'hidden';
+		status.textContent = text;
+		start.textContent = 'Run again';
+		start.disabled = false;
+		start.onclick = () => location.reload();
+	}
+
+	var Module = {
+		canvas: canvas,
+		print: (text) => console.log(text),
+		printErr: (text) => {
+			console.warn(text);
+			if (query.has('log')) {
+				log.textContent += text + '\n';
+				log.scrollTop = log.scrollHeight;
+			}
+		},
+		setStatus: (text) => {
+			const progress = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(text || '');
+			if (progress)
+				bar.firstElementChild.style.width = (100 * progress[1] / progress[2]) + '%';
+		},
+		onRuntimeInitialized: () => {
+			cover.hidden = true;
+			fit();
+			canvas.focus();
+		},
+		onExit: () => ended('The program has ended'),
+		onAbort: (what) => {
+			log.textContent += 'The program stopped: ' + what + '\n';
+			ended('The program stopped with an error');
+		},
+	};
+
+	function run() {
+		start.disabled = true;
+		start.textContent = 'Loading';
+		bar.style.visibility = 'visible';
+		for (const script of document.getElementById('program').content.querySelectorAll('script')) {
+			const copy = document.createElement('script');
+			for (const attribute of script.attributes)
+				copy.setAttribute(attribute.name, attribute.value);
+			copy.textContent = script.textContent;
+			document.body.appendChild(copy);
+		}
+	}
+	start.onclick = run;
+	if (query.has('autostart'))
+		run();
+</script>
+</body>
+</html>

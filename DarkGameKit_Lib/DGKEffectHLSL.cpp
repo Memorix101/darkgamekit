@@ -107,8 +107,14 @@ HLSLStage CompileHLSLStage(const std::string& source, const std::string& entry, 
 	{
 		spirv_cross::CompilerGLSL glsl(std::move(spirv));
 		spirv_cross::CompilerGLSL::Options options;
+#if defined(__EMSCRIPTEN__)
+		options.version = 300; // WebGL 2
+		options.es = true;
+		options.fragment.default_float_precision = spirv_cross::CompilerGLSL::Options::Highp;
+#else
 		options.version = 330;
 		options.es = false;
+#endif
 		options.enable_420pack_extension = false;
 		options.vertex.fixup_clipspace = vertex;
 		glsl.set_common_options(options);

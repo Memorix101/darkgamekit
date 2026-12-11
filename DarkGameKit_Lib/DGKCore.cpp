@@ -39,7 +39,7 @@ void dbSync(int iProcessMessages)
 
 void dbSyncRate(int rate)
 {
-	SetTargetFPS(rate); // 0 means unlimited, as in DarkGDK
+	DGKSetFrameRate(rate); // 0 means unlimited, as in DarkGDK
 }
 
 void dbSyncSleep(int iProcessorFriendly) { (void)iProcessorFriendly; } // raylib already waits between frames
@@ -133,7 +133,7 @@ char* dbInput(const char* szPrompt)
 		DrawDGKTextRaw(line, at.x, at.y);
 	};
 
-	while (IsWindowReady() && !WindowShouldClose())
+	while (IsWindowReady() && !DGKShouldClose())
 	{
 		RenderFrame();
 		for (int c : FrameChars())
@@ -160,8 +160,7 @@ void dbInput(const char* szPrompt, double& value) { value = atof(dbInput(szPromp
 // ---------------------------------------------------------------------------
 void dbWait(int ms)
 {
-	if (ms > 0)
-		WaitTime(ms / 1000.0);
+	DGKSleep(ms);
 }
 
 void dbSleep(int ms)
@@ -174,7 +173,7 @@ template <typename Done>
 static void WaitFor(Done done)
 {
 	RenderFrame();
-	while (IsWindowReady() && !WindowShouldClose())
+	while (IsWindowReady() && !DGKShouldClose())
 	{
 		RenderFrame();
 		if (done())

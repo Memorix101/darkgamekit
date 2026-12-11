@@ -68,6 +68,19 @@ static void Shutdown()
 	CloseWindow();
 }
 
+#if !defined(__EMSCRIPTEN__)
+bool DGKShouldClose() { return WindowShouldClose(); }
+void DGKSetExitKey(bool enabled) { SetExitKey(enabled ? KEY_ESCAPE : KEY_NULL); }
+void DGKSetFrameRate(int rate) { SetTargetFPS(rate); } // raylib waits in EndDrawing
+void DGKEndFrame() {}
+void DGKSleep(int ms)
+{
+	if (ms > 0)
+		WaitTime(ms / 1000.0);
+}
+std::string DGKShaderSource(const char* glsl) { return glsl ? glsl : ""; }
+#endif
+
 void StartGDK()
 {
 	if (IsWindowReady())
@@ -79,8 +92,8 @@ void StartGDK()
 	InitAudioDevice();
 	if (!PlatformHasOwnIcon())
 		SetIcon();
-	SetTargetFPS(60);
-	SetExitKey(KEY_ESCAPE);
+	DGKSetFrameRate(60);
+	DGKSetExitKey(true);
 	ResizeScreen(window_width, window_height);
 	std::atexit(Shutdown);
 }

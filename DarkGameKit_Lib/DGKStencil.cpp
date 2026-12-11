@@ -3,6 +3,10 @@
 
 #include <rlgl.h>
 
+#if defined(__EMSCRIPTEN__)
+#include <GLES3/gl3.h> // WebGL 2 has all of these; rlGetProcAddress only knows extensions there
+#endif
+
 namespace
 {
 #if defined(_WIN32)
@@ -25,10 +29,12 @@ namespace
 	using GetIntegervFn = void(DGKGL_API*)(unsigned int, int*);
 	using CheckFramebufferStatusFn = unsigned int(DGKGL_API*)(unsigned int);
 
+#if !defined(__EMSCRIPTEN__)
 	const unsigned int GL_STENCIL_TEST = 0x0B90, GL_STENCIL_BUFFER_BIT = 0x0400;
 	const unsigned int GL_RENDERBUFFER = 0x8D41, GL_DEPTH24_STENCIL8 = 0x88F0, GL_FRAMEBUFFER = 0x8D40;
 	const unsigned int GL_DEPTH_ATTACHMENT = 0x8D00, GL_DEPTH_STENCIL_ATTACHMENT = 0x821A;
 	const unsigned int GL_FRAMEBUFFER_BINDING = 0x8CA6, GL_FRAMEBUFFER_COMPLETE = 0x8CD5;
+#endif
 
 	struct Functions
 	{
@@ -56,6 +62,25 @@ namespace
 		if (gl.loaded)
 			return gl.ok;
 		gl.loaded = true;
+#if defined(__EMSCRIPTEN__)
+		gl.enable = glEnable;
+		gl.disable = glDisable;
+		gl.stencilFunc = glStencilFunc;
+		gl.stencilOp = glStencilOp;
+		gl.stencilMask = glStencilMask;
+		gl.clearStencil = glClearStencil;
+		gl.clear = glClear;
+		gl.genRenderbuffers = glGenRenderbuffers;
+		gl.deleteRenderbuffers = glDeleteRenderbuffers;
+		gl.bindRenderbuffer = glBindRenderbuffer;
+		gl.renderbufferStorage = glRenderbufferStorage;
+		gl.framebufferRenderbuffer = glFramebufferRenderbuffer;
+		gl.bindFramebuffer = glBindFramebuffer;
+		gl.getIntegerv = glGetIntegerv;
+		gl.checkFramebufferStatus = glCheckFramebufferStatus;
+		gl.ok = true;
+		return true;
+#endif
 		Load(gl.enable, "glEnable");
 		Load(gl.disable, "glDisable");
 		Load(gl.stencilFunc, "glStencilFunc");

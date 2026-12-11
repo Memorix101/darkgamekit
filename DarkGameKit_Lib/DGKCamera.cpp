@@ -615,7 +615,7 @@ void main()
 		finalColor = vec4(Encode(vec3(l.a)), l.a);
 }
 )";
-		stereoShader = LoadShaderFromMemory(nullptr, fragment);
+		stereoShader = LoadShaderFromMemory(nullptr, DGKShaderSource(fragment).c_str());
 		if (!IsShaderValid(stereoShader))
 		{
 			stereoShader = {};

@@ -16,6 +16,20 @@ option(DGK_BASIC "Build DarkBASIC programs with the dgkc compiler (needs the .NE
 option(DGK_HLSL "Run HLSL effects (translated to GLSL with glslang and SPIRV-Cross)" ON)
 
 # ---------------------------------------------------------------------------
+# Web (Emscripten): configure with the "web" preset, or with emcmake.
+# Programs become <name>.html + .js + .wasm + .data (their media) and run on
+# WebGL 2. See "Web" in README.md.
+# ---------------------------------------------------------------------------
+if (EMSCRIPTEN)
+    option(DGK_WEB_JSPI "Use JavaScript Promise Integration instead of Asyncify (smaller and faster; needs a recent browser)" OFF)
+    set(DGK_WEB_SOUNDFONT "" CACHE FILEPATH "SoundFont (.sf2) packed with every web program, for MIDI music")
+    set(DGK_WEB_FONTS "" CACHE STRING "Font files (.ttf) packed with every web program: a browser has none, and programs ask for them by name (arial, verdana)")
+    set(DGK_WEB_SHELL "${CMAKE_CURRENT_SOURCE_DIR}/assets/web/shell.html" CACHE FILEPATH "HTML page the web programs are put into")
+    set(PLATFORM "Web" CACHE STRING "" FORCE)
+    set(GRAPHICS "GRAPHICS_API_OPENGL_ES3" CACHE STRING "" FORCE) # WebGL 2
+endif()
+
+# ---------------------------------------------------------------------------
 # raylib
 # Uses an installed raylib if one is found, otherwise downloads the pinned
 # release. Bump DGK_RAYLIB_VERSION to update raylib.
@@ -155,6 +169,7 @@ add_library(DarkGameKit STATIC
     DarkGameKit_Lib/DGKObjectLook.cpp
     DarkGameKit_Lib/DGKParticles.cpp
     DarkGameKit_Lib/DGKPlatformPosix.cpp
+    DarkGameKit_Lib/DGKPlatformWeb.cpp
     DarkGameKit_Lib/DGKPlatformWin.cpp
     DarkGameKit_Lib/DGKRender.cpp
     DarkGameKit_Lib/DGKRender3D.cpp
@@ -193,6 +208,19 @@ endif()
 if (UNIX)
     target_link_libraries(DarkGameKit PUBLIC ${CMAKE_DL_LIBS})
 endif()
+if (EMSCRIPTEN)
+    # DarkGDK and DarkBASIC programs own their main loop, so they have to be able to pause in
+    # the middle of it to let the browser show the frame: Asyncify (or JSPI) does that.
+    if (DGK_WEB_JSPI)
+        target_link_options(DarkGameKit PUBLIC -sJSPI=1)
+    else()
+        target_link_options(DarkGameKit PUBLIC -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576)
+    endif()
+    target_link_options(DarkGameKit PUBLIC
+        -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=4194304
+        -sFORCE_FILESYSTEM=1 -sCASE_INSENSITIVE_FS=1 # media names as on Windows
+        -sEXIT_RUNTIME=1)
+endif()
 if (MSVC)
     target_compile_definitions(DarkGameKit PUBLIC _CRT_SECURE_NO_WARNINGS)
     target_compile_options(DarkGameKit PRIVATE /W3 /utf-8)
@@ -212,6 +240,29 @@ function(dgk_add_program target)
     cmake_parse_arguments(ARG "" "ICON" "SOURCES;MEDIA" ${ARGN})
     add_executable(${target} ${ARG_SOURCES})
     target_link_libraries(${target} PRIVATE DarkGameKit)
+    if (EMSCRIPTEN)
+        # the media is packed into <target>.data and appears in /game, where the program runs
+        set_target_properties(${target} PROPERTIES SUFFIX ".html" FOLDER "Examples" LINK_DEPENDS "${DGK_WEB_SHELL}")
+        target_link_options(${target} PRIVATE "SHELL:--shell-file \"${DGK_WEB_SHELL}\"")
+        set(media ${ARG_MEDIA})
+        if (DGK_WEB_SOUNDFONT)
+            target_link_options(${target} PRIVATE "SHELL:--preload-file \"${DGK_WEB_SOUNDFONT}@/game/soundfont.sf2\"")
+        endif()
+        foreach(font IN LISTS DGK_WEB_FONTS)
+            cmake_path(GET font FILENAME name)
+            string(TOLOWER "${name}" name)
+            target_link_options(${target} PRIVATE "SHELL:--preload-file \"${font}@/game/${name}\"")
+        endforeach()
+        foreach(item IN LISTS media)
+            cmake_path(ABSOLUTE_PATH item NORMALIZE)
+            cmake_path(GET item FILENAME name)
+            target_link_options(${target} PRIVATE "SHELL:--preload-file \"${item}@/game/${name}\"")
+            if (NOT IS_DIRECTORY "${item}")
+                set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${item}")
+            endif()
+        endforeach()
+        return()
+    endif()
     if (WIN32 AND ARG_ICON)
         # GLFW_ICON is the icon GLFW gives the window; the program then keeps it (DGKBase.cpp)
         cmake_path(ABSOLUTE_PATH ARG_ICON NORMALIZE OUTPUT_VARIABLE icon)
@@ -372,6 +423,61 @@ if (DGK_BUILD_EXAMPLES)
         MEDIA "${BASIC3D_DIR}/microid.bmp" "${BASIC3D_DIR}/a.bmp" "${BASIC3D_DIR}/b.bmp" "${BASIC3D_DIR}/c.bmp"
               "${BASIC3D_DIR}/e.bmp" "${BASIC3D_DIR}/bump.bmp" "${BASIC3D_DIR}/shade.bmp" "${BASIC3D_DIR}/edge.bmp"
               "${BASIC3D_DIR}/rainbow.TGA" "${BASIC3D_DIR}/space.wav" "${BASIC3D_DIR}/models" "${BASIC3D_DIR}/sky")
+endif()
+
+# ---------------------------------------------------------------------------
+# The web build's programs: DBPro's demo projects (with DGK_BASIC) and the C++
+# examples, with index.html to start them from. build/web is the folder to serve.
+# ---------------------------------------------------------------------------
+if (EMSCRIPTEN)
+    set(DGK_WEB_INDEX "")
+    function(dgk_web_program target title about source)
+        if (TARGET ${target})
+            set(DGK_WEB_INDEX "${DGK_WEB_INDEX}\t\t[\"${target}\", \"${title}\", \"${about}\", \"${source}\"],\n" PARENT_SCOPE)
+        endif()
+    endfunction()
+
+    # a DarkBASIC project with everything in its folder that is not a source or a document
+    function(dgk_add_basic_project target source)
+        cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/examples/Projects")
+        cmake_path(GET source PARENT_PATH dir)
+        file(GLOB items "${dir}/*")
+        set(media "")
+        foreach(item IN LISTS items)
+            cmake_path(GET item EXTENSION LAST_ONLY extension)
+            string(TOLOWER "${extension}" extension)
+            if (IS_DIRECTORY "${item}" OR NOT extension MATCHES "^\\.(dba|dbpro|bak|doc|pdf|zip|txt|exe)$")
+                list(APPEND media "${item}")
+            endif()
+        endforeach()
+        dgk_add_basic_program(${target} SOURCE "${source}" MEDIA ${media})
+    endfunction()
+
+    if (DGK_BASIC AND DGK_BUILD_EXAMPLES)
+        dgk_add_basic_project(LimitRush "Limit Rush/lesson_27.dba")
+        dgk_add_basic_project(RoomDemo "RoomDemo/RoomDemo.dbpro")
+        dgk_add_basic_project(LTypeDemo "LTypeDemo/LTypeDemo.dbpro")
+        dgk_add_basic_project(RoadTerrain "RoadTerrain/RoadTerrain.dbpro")
+        dgk_add_basic_project(FaceDemo "FaceDemo/FaceDemo.dbpro")
+        dgk_add_basic_project(SphereMapping "SphereMapping/SphereMapping.dbpro")
+        dgk_add_basic_project(PlanetPotter "Planet Potter/Planet Potter.dbpro")
+    endif()
+
+    dgk_web_program(LimitRush "Limit Rush" "Hovercraft racing in an arena, from the DBPro tutorial" "DarkBASIC: examples/Projects/Limit Rush")
+    dgk_web_program(RoomDemo "Room Demo" "A lit room to walk through" "DarkBASIC: examples/Projects/RoomDemo")
+    dgk_web_program(LTypeDemo "L-Type Demo" "Side-scrolling shooter" "DarkBASIC: examples/Projects/LTypeDemo")
+    dgk_web_program(RoadTerrain "Road Terrain" "A road over a matrix landscape" "DarkBASIC: examples/Projects/RoadTerrain")
+    dgk_web_program(FaceDemo "Face Demo" "An animated head" "DarkBASIC: examples/Projects/FaceDemo")
+    dgk_web_program(SphereMapping "Sphere Mapping" "Sphere mapped reflections" "DarkBASIC: examples/Projects/SphereMapping")
+    dgk_web_program(PlanetPotter "Planet Potter" "A planet to shape" "DarkBASIC: examples/Projects/Planet Potter")
+    dgk_web_program(DarkInvaders "Dark Invaders" "The DarkGDK sample game" "C++: examples/Dark Invaders")
+    dgk_web_program(GameLevel "Game Level" "A level to walk through, with collision" "C++: examples/Game Level")
+    dgk_web_program(Terrain "Terrain" "Advanced terrain with a sky" "C++: examples/Terrain")
+    dgk_web_program(Objects3D "3D Objects" "Animated .x models" "C++: examples/3D Objects")
+    dgk_web_program(ShadingShowcase "Shading Showcase" "Cartoon, rainbow, bump and reflection shading" "C++: examples/Shading Showcase")
+    dgk_web_program(ShadersAdvanced "Shaders - Advanced" "A Dark Shader bloom effect (HLSL)" "C++: examples/Shaders - Advanced")
+    dgk_web_program(SpriteShowcase "Sprite Showcase" "Animated and scaled sprites" "C++: examples/Sprite Showcase")
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/assets/web/index.html.in" "${CMAKE_BINARY_DIR}/index.html" @ONLY)
 endif()
 
 # the compiler's test programs (compiler/tests/run_tests.py builds and runs them)

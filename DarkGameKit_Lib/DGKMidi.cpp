@@ -153,6 +153,14 @@ namespace
 		r.finished = true;
 	}
 
+#if defined(__EMSCRIPTEN__)
+	// No threads on the web (they would need a cross-origin isolated page): every frame plays
+	// each song further into its buffer, well ahead of playback
+	const bool Threads = false;
+#else
+	const bool Threads = true;
+#endif
+
 	// forget the renders whose threads are done
 	void ReapRenders()
 	{
@@ -226,15 +234,34 @@ bool LoadMidiMusic(const std::string& fileName, Music& music, std::shared_ptr<st
 	memory = r.wav;
 	if (r.done < r.frames)
 	{
-		r.thread = std::thread([&r]() {
-			RenderFrames(r, r.frames);
-			FinishRender(r);
-		});
+		if (Threads)
+			r.thread = std::thread([&r]() {
+				RenderFrames(r, r.frames);
+				FinishRender(r);
+			});
 		renders.push_back(std::move(render));
 	}
 	else
 		FinishRender(r);
 	return true;
+}
+
+void UpdateMidi()
+{
+	if (Threads || renders.empty())
+		return;
+	// four times as fast as it plays, and more while the frame has time left
+	const size_t step = (size_t)(std::max(GetFrameTime(), 1.0f / 60.0f) * SampleRate * 4);
+	const double start = GetTime();
+	for (auto& r : renders)
+		RenderFrames(*r, std::min(r->frames, r->done + step));
+	for (auto& r : renders)
+		while (r->done < r->frames && GetTime() - start < 0.003)
+			RenderFrames(*r, std::min(r->frames, r->done + (size_t)SampleRate / 10));
+	for (auto& r : renders)
+		if (r->done >= r->frames && !r->finished)
+			FinishRender(*r);
+	ReapRenders();
 }
 
 void ShutdownMidi()
@@ -244,6 +271,8 @@ void ShutdownMidi()
 		r->cancel = true;
 		if (r->thread.joinable())
 			r->thread.join();
+		if (!r->finished)
+			FinishRender(*r);
 	}
 	renders.clear();
 	if (soundFont)

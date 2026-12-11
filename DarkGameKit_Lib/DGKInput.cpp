@@ -155,8 +155,8 @@ int dbSpaceKey(void) { return IsKeyDown(KEY_SPACE) ? 1 : 0; }
 int dbReturnKey(void) { return IsKeyDown(KEY_ENTER) || IsKeyDown(KEY_KP_ENTER) ? 1 : 0; }
 int dbEscapeKey(void) { return IsKeyDown(KEY_ESCAPE) ? 1 : 0; }
 
-void dbDisableEscapeKey(void) { SetExitKey(KEY_NULL); }
-void dbEnableEscapeKey(void) { SetExitKey(KEY_ESCAPE); }
+void dbDisableEscapeKey(void) { DGKSetExitKey(false); }
+void dbEnableEscapeKey(void) { DGKSetExitKey(true); }
 void dbDisableSystemKeys(void) {}
 void dbEnableSystemKeys(void) {}
 

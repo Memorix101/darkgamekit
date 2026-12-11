@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DarkGameKit on the web</title>
+<style>
+	html { background: #0b0d12; color: #d6dbe6; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+	body { max-width: 860px; margin: 0 auto; padding: 48px 24px; }
+	h1 { margin: 0; font-size: 30px; font-weight: 600; color: #fff; }
+	header p { margin: .4em 0 2.2em; color: #8b93a5; max-width: 60ch; }
+	ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+	a { display: block; height: 100%; box-sizing: border-box; padding: 16px 18px; border: 1px solid #1f2535; border-radius: 8px;
+		background: #121622; color: inherit; text-decoration: none; }
+	a:hover, a:focus-visible { border-color: #3d7bfd; background: #161b2b; outline: none; }
+	a b { display: block; color: #fff; font-weight: 600; font-size: 16px; }
+	a span { display: block; margin-top: 2px; color: #8b93a5; font-size: 13.5px; }
+	a small { display: block; margin-top: 10px; color: #5d6578; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+	<h1>DarkGameKit on the web</h1>
+	<p>DarkBASIC Professional and DarkGDK programs, built for WebAssembly and WebGL 2 with Emscripten.
+	   Each opens on its own page; Escape ends it.</p>
+</header>
+<ul id="programs"></ul>
+<script>
+	const programs = [
+@DGK_WEB_INDEX@	];
+	const list = document.getElementById('programs');
+	for (const [file, title, about, source] of programs) {
+		const item = document.createElement('li');
+		const link = document.createElement('a');
+		link.href = file + '.html?title=' + encodeURIComponent(title);
+		for (const [tag, text] of [['b', title], ['span', about], ['small', source]]) {
+			const part = document.createElement(tag);
+			part.textContent = text;
+			link.appendChild(part);
+		}
+		item.appendChild(link);
+		list.appendChild(item);
+	}
+</script>
+</body>
+</html>

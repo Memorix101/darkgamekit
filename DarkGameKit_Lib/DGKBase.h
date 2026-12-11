@@ -21,3 +21,11 @@
 
 void StartGDK();   // opens the window and audio device; call once before anything else
 bool LoopGDK();    // call as the condition of the main loop; false once the window is closed
+
+// What differs between the desktop and the web (DGKBase.cpp, DGKPlatformWeb.cpp)
+bool DGKShouldClose();               // the window was closed or the exit key (Escape) pressed
+void DGKSetExitKey(bool enabled);    // whether Escape ends the program
+void DGKSetFrameRate(int rate);      // frames per second the frames are held to; 0 for no limit
+void DGKEndFrame();                  // after a frame was presented: the web hands it to the browser here
+void DGKSleep(int ms);
+std::string DGKShaderSource(const char* glsl); // a GLSL 330 shader as the platform's GLSL

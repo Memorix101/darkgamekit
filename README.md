@@ -62,6 +62,33 @@ Targets:
 
 Each program's media is copied next to its executable after the build.
 
+### Web
+
+The programs also build for the browser (WebAssembly and WebGL 2) with the
+[Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html). With `EMSDK` set
+(`emsdk_env` does that):
+
+```
+cmake --preset web
+cmake --build --preset web
+python -m http.server -d build/web
+```
+
+Every program becomes `<target>.html` with its `.js`, `.wasm` and `.data` (the media) in `build/web`,
+and `index.html` there lists them; a browser only loads them from a web server, not from the disk.
+`-DDGK_BASIC=ON` adds DBPro's demo projects from `examples/Projects`, translated by dgkc.
+
+- `dgk_add_program` packs a program's `MEDIA` instead of copying it. The program finds it under
+  the same names; upper and lower case and `\` in file names work as on Windows.
+- A browser has no fonts and no SoundFont. `-DDGK_WEB_FONTS=<a.ttf;b.ttf>` packs fonts with every
+  program (they are found by file name: `arial`, `verdana`), `-DDGK_WEB_SOUNDFONT=<file.sf2>` a
+  SoundFont for MIDI music. Mind their licences before putting the result online.
+- `-DDGK_WEB_SHELL=<page.html>` replaces the page the programs are put into (`assets/web/shell.html`).
+- Programs keep their own main loop: Asyncify pauses them once a frame so the browser can show it.
+  `-DDGK_WEB_JSPI=ON` uses JavaScript Promise Integration instead, in browsers that have it.
+- Not on the web: multiplayer and FTP, DLL calls, starting other programs, video through Media
+  Foundation (MPEG-1 and AVI play), and a window to resize or close. Escape ends the program.
+
 ## Status
 
 The library follows the DarkGDK API: same function names and signatures, so DarkGDK

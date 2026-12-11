@@ -183,6 +183,7 @@ extern std::map<int, DGKMusic> musicRef;
 bool IsMidiFile(const std::string& fileName);
 bool LoadMidiMusic(const std::string& fileName, Music& music, std::shared_ptr<std::vector<unsigned char>>& memory);
 void ShutdownMidi();
+void UpdateMidi();           // the web renders MIDI songs here, a piece every frame
 
 void UpdateAudio();          // called once per frame by the renderer
 void ShutdownAudio();
